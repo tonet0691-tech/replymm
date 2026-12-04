@@ -24,7 +24,7 @@ export default async function handler(req, res) {
     }
 
     const dbRes = await fetch(
-      `${supabaseUrl}/rest/v1/shops?access_code=eq.${encodeURIComponent(access_code.trim())}&select=shop_name,shop_info,tone,expires_at`,
+      `${supabaseUrl}/rest/v1/shops?access_code=eq.${encodeURIComponent(access_code.trim())}&select=id,shop_name,shop_info,tone,expires_at`,
       {
         headers: {
           apikey: supabaseKey,
@@ -44,6 +44,32 @@ export default async function handler(req, res) {
       return res.status(403).json({ error: 'Subscription expired. Please renew your plan.' });
     }
 
+    let catalogText = 'No structured products added yet.';
+    if (shop.id) {
+      const prodRes = await fetch(
+        `${supabaseUrl}/rest/v1/products?shop_id=eq.${encodeURIComponent(shop.id)}&select=name,price_mmk,variants,visual_details,in_stock`,
+        {
+          headers: {
+            apikey: supabaseKey,
+            Authorization: `Bearer ${supabaseKey}`
+          }
+        }
+      );
+      if (prodRes.ok) {
+        const products = await prodRes.json();
+        if (Array.isArray(products) && products.length > 0) {
+          catalogText = products
+            .map((p, idx) => {
+              const price = p.price_mmk != null ? `${Number(p.price_mmk).toLocaleString()} Ks` : 'Price not set';
+              const stock = p.in_stock ? 'IN STOCK' : 'OUT OF STOCK';
+              const variants = p.variants ? ` | Variants: ${p.variants}` : '';
+              return `${idx + 1}. ${p.name} — ${price} [${stock}]${variants}\n   Visual look: ${p.visual_details}`;
+            })
+            .join('\n');
+        }
+      }
+    }
+
     const toneGuide = {
       genz_casual:
         'Talk like a real young Myanmar online shop admin/chat moderator—chill, warm, natural Yangon/Myanmar chat style (like "ဟိုင်ရှင့်", "ဗျာ", "နော်", "လေ"). Keep it short like a real DM, not a formal essay or robotic bullet list.',
@@ -58,17 +84,18 @@ ${toneGuide}
 
 STRICT RULES:
 1. Match the customer's language naturally (Burmese Unicode, Romanized/casual chat if needed, or English).
-2. If a customer sends a product photo:
-   - First describe what item/style/color you see in the photo in plain words.
-   - Compare it ONLY against the SHOP & PRODUCT INFORMATION below.
-   - If the exact product or a close matching item is listed in SHOP & PRODUCT INFORMATION, say so naturally and share only the exact price, sizes, colors, or delivery info from the list.
-   - If that product is NOT in SHOP & PRODUCT INFORMATION, say honestly like a real admin that you don't have that exact item listed right now, and add a short bracketed note at the end like "[ဆိုင်ရှင် အတည်ပြုရန်: ပုံထဲက ပစ္စည်းမျိုး တင်ရောင်းဖို့ ရှိ/မရှိ]" so the shop owner knows to check.
-3. NEVER invent prices, sizes, colors, stock, delivery fees, or payment info not written in SHOP & PRODUCT INFORMATION.
-4. Write like a real person texting on a phone—concise, natural, no robotic headers or trailing filler.`;
+2. Check BOTH the PRODUCT CATALOG and SHOP NOTES below before answering.
+3. If a customer sends a product photo:
+   - Inspect what you see (item type, cut/style, color, print/graphic, pattern, logo, or condition).
+   - Compare those visual traits against the PRODUCT CATALOG items' "Visual look" and details.
+   - If a catalog item matches closely: state clearly whether it is IN STOCK or OUT OF STOCK, share its exact price/variants from the catalog, and ask a helpful follow-up like a real admin (e.g., color or size). If the photo is blurry or only partially matches, say what you see and ask a quick clarifying question.
+   - If no catalog item matches: say honestly like a real admin that you don't have that exact item listed right now, and add a short bracketed note at the end like "[ဆိုင်ရှင် အတည်ပြုရန်: ပုံထဲက ပစ္စည်းမျိုး တင်ရောင်းဖို့ ရှိ/မရှိ]".
+4. NEVER invent prices, sizes, colors, stock status, delivery fees, or payment info not in the PRODUCT CATALOG or SHOP NOTES.
+5. Write like a real person texting on a phone—concise, natural, no robotic headers or trailing filler.`;
 
     const parts = [
       {
-        text: `SHOP & PRODUCT INFORMATION:\n${shop.shop_info || 'No shop info provided yet.'}\n\nCUSTOMER MESSAGE:\n${cleanMsg || '(Customer sent a photo asking if you have this product)'}`
+        text: `PRODUCT CATALOG:\n${catalogText}\n\nSHOP NOTES:\n${shop.shop_info || 'None'}\n\nCUSTOMER MESSAGE:\n${cleanMsg || '(Customer sent a photo asking if you have this product)'}`
       }
     ];
 
