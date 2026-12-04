@@ -84,8 +84,9 @@ export default async function handler(req, res) {
           })
         });
 
-        if (!insertRes.ok) {
-          return res.status(insertRes.status).json({ error: 'Failed to add product.' });
+                if (!insertRes.ok) {
+          const errText = await insertRes.text();
+          return res.status(insertRes.status).json({ error: `Failed to add product: ${errText}` });
         }
         const created = await insertRes.json();
         return res.status(200).json({ success: true, product: created[0] });
