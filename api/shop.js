@@ -6,89 +6,126 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Missing Supabase environment variables in Vercel.' });
   }
 
-  // GET: Load shop info & tone by access_code
-  if (req.method === 'GET') {
-    const access_code = (req.query.access_code || '').trim();
-    if (!access_code) {
-      return res.status(400).json({ error: 'Access code is required.' });
+  const headers = {
+    apikey: supabaseKey,
+    Authorization: `Bearer ${supabaseKey}`,
+    'Content-Type': 'application/json'
+  };
+
+  async function getValidShop(code) {
+    const dbRes = await fetch(
+      `${supabaseUrl}/rest/v1/shops?access_code=eq.${encodeURIComponent(code)}&select=id,shop_name,shop_info,tone,expires_at`,
+      { headers }
+    );
+    const shops = await dbRes.json();
+    const shop = Array.isArray(shops) ? shops[0] : null;
+    if (!shop) return { error: 'Invalid access code.', status: 404 };
+    if (shop.expires_at && new Date(shop.expires_at) < new Date()) {
+      return { error: 'Subscription expired. Please renew your plan.', status: 403 };
     }
+    return { shop };
+  }
+
+  // GET: Load shop settings + product catalog
+  if (req.method === 'GET') {
+    const code = (req.query.access_code || '').trim();
+    if (!code) return res.status(400).json({ error: 'Access code is required.' });
 
     try {
-      const dbRes = await fetch(
-        `${supabaseUrl}/rest/v1/shops?access_code=eq.${encodeURIComponent(access_code)}&select=shop_name,shop_info,tone,expires_at`,
-        {
-          headers: {
-            apikey: supabaseKey,
-            Authorization: `Bearer ${supabaseKey}`
-          }
-        }
+      const { shop, error, status } = await getValidShop(code);
+      if (error) return res.status(status).json({ error });
+
+      const prodRes = await fetch(
+        `${supabaseUrl}/rest/v1/products?shop_id=eq.${encodeURIComponent(shop.id)}&order=created_at.desc&select=id,name,price_mmk,variants,visual_details,in_stock`,
+        { headers }
       );
-
-      const shops = await dbRes.json();
-      const shop = Array.isArray(shops) ? shops[0] : null;
-
-      if (!shop) {
-        return res.status(404).json({ error: 'Invalid access code.' });
-      }
-
-      if (shop.expires_at && new Date(shop.expires_at) < new Date()) {
-        return res.status(403).json({ error: 'Subscription expired. Please renew your plan.' });
-      }
+      const products = prodRes.ok ? await prodRes.json() : [];
 
       return res.status(200).json({
         shop_name: shop.shop_name,
         shop_info: shop.shop_info || '',
-        tone: shop.tone || 'polite_friendly'
+        tone: shop.tone || 'polite_friendly',
+        products: Array.isArray(products) ? products : []
       });
     } catch (err) {
       return res.status(500).json({ error: err.message || 'Server error.' });
     }
   }
 
-  // POST: Save updated shop_info & tone
+  // POST: Save shop settings OR manage products (add_product, toggle_stock, delete_product)
   if (req.method === 'POST') {
-    const { access_code, shop_info, tone } = req.body || {};
-    const code = (access_code || '').trim();
-
-    if (!code) {
-      return res.status(400).json({ error: 'Access code is required.' });
-    }
+    const body = req.body || {};
+    const code = (body.access_code || '').trim();
+    if (!code) return res.status(400).json({ error: 'Access code is required.' });
 
     try {
-      // Check subscription before allowing updates
-      const checkRes = await fetch(
-        `${supabaseUrl}/rest/v1/shops?access_code=eq.${encodeURIComponent(code)}&select=id,expires_at`,
-        {
-          headers: {
-            apikey: supabaseKey,
-            Authorization: `Bearer ${supabaseKey}`
-          }
+      const { shop, error, status } = await getValidShop(code);
+      if (error) return res.status(status).json({ error });
+
+      // 1. Add new product
+      if (body.action === 'add_product') {
+        const name = (body.name || '').trim();
+        const visual_details = (body.visual_details || '').trim();
+        if (!name || !visual_details) {
+          return res.status(400).json({ error: 'Product name and visual description are required.' });
         }
-      );
-      const shops = await checkRes.json();
-      const shop = Array.isArray(shops) ? shops[0] : null;
 
-      if (!shop) {
-        return res.status(404).json({ error: 'Invalid access code.' });
+        const priceNum = body.price_mmk !== '' && body.price_mmk != null ? Number(body.price_mmk) : null;
+        const insertRes = await fetch(`${supabaseUrl}/rest/v1/products`, {
+          method: 'POST',
+          headers: { ...headers, Prefer: 'return=representation' },
+          body: JSON.stringify({
+            shop_id: shop.id,
+            name,
+            price_mmk: Number.isFinite(priceNum) ? priceNum : null,
+            variants: (body.variants || '').trim() || null,
+            visual_details,
+            in_stock: body.in_stock !== false
+          })
+        });
+
+        if (!insertRes.ok) {
+          return res.status(insertRes.status).json({ error: 'Failed to add product.' });
+        }
+        const created = await insertRes.json();
+        return res.status(200).json({ success: true, product: created[0] });
       }
 
-      if (shop.expires_at && new Date(shop.expires_at) < new Date()) {
-        return res.status(403).json({ error: 'Subscription expired. Please renew your plan.' });
+      // 2. Toggle product stock
+      if (body.action === 'toggle_stock') {
+        if (!body.product_id) return res.status(400).json({ error: 'Product ID required.' });
+        const patchRes = await fetch(
+          `${supabaseUrl}/rest/v1/products?id=eq.${encodeURIComponent(body.product_id)}&shop_id=eq.${encodeURIComponent(shop.id)}`,
+          {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({ in_stock: Boolean(body.in_stock) })
+          }
+        );
+        if (!patchRes.ok) return res.status(patchRes.status).json({ error: 'Failed to update stock.' });
+        return res.status(200).json({ success: true });
       }
 
+      // 3. Delete product
+      if (body.action === 'delete_product') {
+        if (!body.product_id) return res.status(400).json({ error: 'Product ID required.' });
+        const delRes = await fetch(
+          `${supabaseUrl}/rest/v1/products?id=eq.${encodeURIComponent(body.product_id)}&shop_id=eq.${encodeURIComponent(shop.id)}`,
+          { method: 'DELETE', headers }
+        );
+        if (!delRes.ok) return res.status(delRes.status).json({ error: 'Failed to delete product.' });
+        return res.status(200).json({ success: true });
+      }
+
+      // 4. Default: Update shop_info & tone
       const updateRes = await fetch(
-        `${supabaseUrl}/rest/v1/shops?access_code=eq.${encodeURIComponent(code)}`,
+        `${supabaseUrl}/rest/v1/shops?id=eq.${encodeURIComponent(shop.id)}`,
         {
           method: 'PATCH',
-          headers: {
-            apikey: supabaseKey,
-            Authorization: `Bearer ${supabaseKey}`,
-            'Content-Type': 'application/json',
-            Prefer: 'return=representation'
-          },
+          headers,
           body: JSON.stringify({
-            shop_info: shop_info ?? '',
-            tone: tone || 'polite_friendly'
+            shop_info: body.shop_info ?? '',
+            tone: body.tone || 'polite_friendly'
           })
         }
       );
