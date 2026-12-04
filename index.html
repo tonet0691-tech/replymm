@@ -69,7 +69,7 @@
       color: var(--muted);
       font-weight: 400;
     }
-    textarea {
+    input, textarea {
       width: 100%;
       background: #0f172a;
       color: var(--text);
@@ -78,10 +78,12 @@
       padding: 12px;
       font-size: 16px;
       font-family: inherit;
-      resize: vertical;
       outline: none;
     }
-    textarea:focus {
+    textarea {
+      resize: vertical;
+    }
+    input:focus, textarea:focus {
       border-color: #60a5fa;
     }
     .btn {
@@ -143,16 +145,16 @@
     </header>
 
     <div class="card">
-      <label for="shopInfo">
-        <span>၁။ ဆိုင်နှင့် ပစ္စည်းအချက်အလက် (Shop Info)</span>
-        <span class="hint" id="saveStatus">Auto-saved ✓</span>
+      <label for="accessCode">
+        <span>Shop Access Code</span>
+        <span class="hint" id="shopBadge">Saved ✓</span>
       </label>
-      <textarea id="shopInfo" rows="5" placeholder="ဥပမာ -&#10;• Oversized T-Shirt - 25,000 Ks (Size: M, L, XL / Color: Black, White)&#10;• Delivery: ရန်ကုန်မြို့တွင်း 3,000 Ks (COD ရ) / နယ်မြို့ 4,500 Ks (ငွေကြိုလွှဲ)&#10;• KBZPay / Wave: 09-763383279"></textarea>
+      <input type="text" id="accessCode" placeholder="ဥပမာ - TEST123" autocomplete="off" />
     </div>
 
     <div class="card">
       <label for="customerMessage">
-        <span>၂။ Customer မေးလာသော စာ (Customer Message)</span>
+        <span>Customer မေးလာသော စာ (Customer Message)</span>
         <button type="button" class="btn-clear" id="clearBtn">Clear</button>
       </label>
       <textarea id="customerMessage" rows="3" placeholder="Customer ပို့လာတဲ့ စာကို ဒီမှာ Paste လုပ်ပါ..."></textarea>
@@ -164,7 +166,7 @@
 
     <div class="card" id="resultCard" style="display: none;">
       <label>
-        <span>၃။ AI ရေးပေးသော ပြန်စာ (Ready to Send)</span>
+        <span id="resultTitle">AI ရေးပေးသော ပြန်စာ (Ready to Send)</span>
       </label>
       <div class="reply-box" id="replyOutput"></div>
       <button type="button" class="btn btn-copy" id="copyBtn">📋 စာသား Copy ကူးမည်</button>
@@ -172,23 +174,23 @@
   </div>
 
   <script>
-    const shopInfoEl = document.getElementById('shopInfo');
+    const accessCodeEl = document.getElementById('accessCode');
     const customerMsgEl = document.getElementById('customerMessage');
     const generateBtn = document.getElementById('generateBtn');
     const clearBtn = document.getElementById('clearBtn');
     const resultCard = document.getElementById('resultCard');
+    const resultTitle = document.getElementById('resultTitle');
     const replyOutput = document.getElementById('replyOutput');
     const copyBtn = document.getElementById('copyBtn');
     const errorBox = document.getElementById('errorBox');
-    const saveStatus = document.getElementById('saveStatus');
+    const shopBadge = document.getElementById('shopBadge');
 
-    // Load saved shop info
-    const savedInfo = localStorage.getItem('replymm_shop_info');
-    if (savedInfo) shopInfoEl.value = savedInfo;
+    const savedCode = localStorage.getItem('replymm_access_code');
+    if (savedCode) accessCodeEl.value = savedCode;
 
-    shopInfoEl.addEventListener('input', () => {
-      localStorage.setItem('replymm_shop_info', shopInfoEl.value);
-      saveStatus.textContent = 'Saved ✓';
+    accessCodeEl.addEventListener('input', () => {
+      localStorage.setItem('replymm_access_code', accessCodeEl.value.trim());
+      shopBadge.textContent = 'Saved ✓';
     });
 
     clearBtn.addEventListener('click', () => {
@@ -198,10 +200,16 @@
     });
 
     generateBtn.addEventListener('click', async () => {
+      const access_code = accessCodeEl.value.trim();
       const customerMessage = customerMsgEl.value.trim();
-      const shopInfo = shopInfoEl.value.trim();
 
       errorBox.style.display = 'none';
+
+      if (!access_code) {
+        errorBox.textContent = 'Shop Access Code (ဥပမာ TEST123) ကို အရင်ထည့်ပေးပါ။';
+        errorBox.style.display = 'block';
+        return;
+      }
 
       if (!customerMessage) {
         errorBox.textContent = 'Customer မေးလာသော စာကို အရင်ထည့်ပေးပါ။';
@@ -216,7 +224,7 @@
         const res = await fetch('/api/reply', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ shopInfo, customerMessage })
+          body: JSON.stringify({ access_code, customerMessage })
         });
 
         const data = await res.json();
@@ -225,6 +233,9 @@
           throw new Error(data.error || 'Error generating reply');
         }
 
+        resultTitle.textContent = data.shop_name
+          ? `${data.shop_name} — AI ပြန်စာ`
+          : 'AI ရေးပေးသော ပြန်စာ (Ready to Send)';
         replyOutput.textContent = data.reply;
         resultCard.style.display = 'block';
         copyBtn.textContent = '📋 စာသား Copy ကူးမည်';
