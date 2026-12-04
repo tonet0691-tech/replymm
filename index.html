@@ -99,6 +99,18 @@
       width: auto;
       cursor: pointer;
     }
+    .btn-ai-fill {
+      background: #1e3a8a;
+      border: 1px solid #3b82f688;
+      color: #bfdbfe;
+      padding: 7px 11px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-ai-fill:disabled { opacity: 0.6; cursor: not-allowed; }
     .prod-form {
       background: #0f172a;
       border: 1px solid var(--border);
@@ -107,6 +119,22 @@
       margin-bottom: 12px;
       display: grid;
       gap: 8px;
+    }
+    .prod-photo-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 6px 2px;
+    }
+    .prod-thumb {
+      height: 44px;
+      width: 44px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      display: none;
     }
     .prod-item {
       background: #0f172a;
@@ -189,7 +217,7 @@
       <div class="status-msg" id="loadStatus"></div>
     </div>
 
-    <!-- 2. Product Catalog (for accurate photo & stock matching) -->
+    <!-- 2. Product Catalog -->
     <div class="card" id="catalogCard" style="display: none;">
       <label>
         <span>၂။ ပစ္စည်းစာရင်း (Product Catalog)</span>
@@ -202,7 +230,19 @@
           <input type="number" id="prodPrice" placeholder="ဈေး (25000)" style="max-width: 130px;" />
         </div>
         <input type="text" id="prodVariants" placeholder="Size / Color (ဥပမာ - M, L, XL / Black, White)" />
-        <input type="text" id="prodVisual" placeholder="ပုံစံအသေးစိတ် (ဥပမာ - အနက်ရောင် ပွပွ၊ ရင်ဘတ်မှာ စာတန်းအဖြူပါ)" />
+
+        <div class="prod-photo-row">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <img id="prodThumb" class="prod-thumb" alt="Product sample" />
+            <label for="prodPhotoInput" class="btn-ghost" style="margin:0;padding:7px 11px;color:#f8fafc;border-color:#475569;">
+              📷 ပစ္စည်းပုံရွေးရန်
+            </label>
+            <input type="file" id="prodPhotoInput" accept="image/*" style="display:none;" />
+          </div>
+          <button type="button" class="btn-ai-fill" id="autoDescribeBtn">✨ ပုံမှ အလိုလိုဖော်ပြရန်</button>
+        </div>
+
+        <textarea id="prodVisual" rows="2" placeholder="ပုံစံအသေးစိတ် (ပုံရွေးပြီး အပေါ်ကခလုတ်ကိုနှိပ်လျှင် အလိုလိုထည့်ပေးပါမည်)"></textarea>
         <button type="button" class="btn btn-sm" id="addProdBtn" style="width:100%;">+ ပစ္စည်းအသစ် ထည့်မည် (Add Product)</button>
       </div>
 
@@ -274,6 +314,9 @@
     const prodNameEl = document.getElementById('prodName');
     const prodPriceEl = document.getElementById('prodPrice');
     const prodVariantsEl = document.getElementById('prodVariants');
+    const prodPhotoInput = document.getElementById('prodPhotoInput');
+    const prodThumb = document.getElementById('prodThumb');
+    const autoDescribeBtn = document.getElementById('autoDescribeBtn');
     const prodVisualEl = document.getElementById('prodVisual');
     const addProdBtn = document.getElementById('addProdBtn');
     const productListEl = document.getElementById('productList');
@@ -298,7 +341,37 @@
 
     let selectedImageBase64 = null;
     let selectedImageMimeType = null;
+    let prodImageBase64 = null;
+    let prodImageMimeType = null;
     let currentProducts = [];
+
+    function resizeFileToJpeg(file, maxDim, quality, callback) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/jpeg', quality);
+          callback(dataUrl, dataUrl.split(',')[1], 'image/jpeg');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
 
     function showStatus(el, msg, isOk) {
       el.textContent = msg;
@@ -383,6 +456,66 @@
       }
     };
 
+    function clearProductDraftPhoto() {
+      prodImageBase64 = null;
+      prodImageMimeType = null;
+      prodPhotoInput.value = '';
+      prodThumb.src = '';
+      prodThumb.style.display = 'none';
+    }
+
+    prodPhotoInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      resizeFileToJpeg(file, 1024, 0.8, (dataUrl, base64, mime) => {
+        prodImageBase64 = base64;
+        prodImageMimeType = mime;
+        prodThumb.src = dataUrl;
+        prodThumb.style.display = 'block';
+        prodStatus.style.display = 'none';
+      });
+    });
+
+    autoDescribeBtn.addEventListener('click', async () => {
+      const code = accessCodeEl.value.trim();
+      prodStatus.style.display = 'none';
+
+      if (!code) {
+        showStatus(prodStatus, 'Shop Access Code အရင်ထည့်ပေးပါ။', false);
+        return;
+      }
+      if (!prodImageBase64) {
+        showStatus(prodStatus, 'အရင်ဆုံး "📷 ပစ္စည်းပုံရွေးရန်" နှိပ်ပြီး ပုံတစ်ပုံ ရွေးပေးပါ။', false);
+        return;
+      }
+
+      autoDescribeBtn.disabled = true;
+      autoDescribeBtn.textContent = '⏳ ဖော်ပြနေသည်...';
+
+      try {
+        const res = await fetch('/api/shop', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            access_code: code,
+            action: 'describe_product_photo',
+            imageBase64: prodImageBase64,
+            imageMimeType: prodImageMimeType
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Auto-describe failed');
+
+        prodVisualEl.value = data.visual_details || '';
+        showStatus(prodStatus, '✨ ပုံကို ကြည့်ပြီး ပုံစံအသေးစိတ် ထည့်ပေးပြီးပါပြီ (လိုအပ်သလို ပြင်နိုင်ပါသည်)။', true);
+      } catch (err) {
+        showStatus(prodStatus, 'Error: ' + err.message, false);
+      } finally {
+        autoDescribeBtn.disabled = false;
+        autoDescribeBtn.textContent = '✨ ပုံမှ အလိုလိုဖော်ပြရန်';
+      }
+    });
+
     addProdBtn.addEventListener('click', async () => {
       const code = accessCodeEl.value.trim();
       const name = prodNameEl.value.trim();
@@ -424,6 +557,7 @@
         prodPriceEl.value = '';
         prodVariantsEl.value = '';
         prodVisualEl.value = '';
+        clearProductDraftPhoto();
         showStatus(prodStatus, '✅ ပစ္စည်းအသစ် ထည့်ပြီးပါပြီ!', true);
       } catch (err) {
         showStatus(prodStatus, 'Error: ' + err.message, false);
@@ -445,37 +579,13 @@
     photoInput.addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const maxDim = 1024;
-          let { width, height } = img;
-          if (width > maxDim || height > maxDim) {
-            if (width > height) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
-            } else {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
-            }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-          selectedImageBase64 = dataUrl.split(',')[1];
-          selectedImageMimeType = 'image/jpeg';
-          photoPreview.src = dataUrl;
-          photoPreview.style.display = 'block';
-          removePhotoBtn.style.display = 'inline-block';
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
+      resizeFileToJpeg(file, 1024, 0.8, (dataUrl, base64, mime) => {
+        selectedImageBase64 = base64;
+        selectedImageMimeType = mime;
+        photoPreview.src = dataUrl;
+        photoPreview.style.display = 'block';
+        removePhotoBtn.style.display = 'inline-block';
+      });
     });
 
     removePhotoBtn.addEventListener('click', clearPhoto);
