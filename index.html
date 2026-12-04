@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ReplyMM — AI Customer Reply Assistant</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Pyidaungsu", "Myanmar Text", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 540px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 1.35rem;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+    .badge {
+      background: #1d4ed833;
+      color: #60a5fa;
+      border: 1px solid #3b82f655;
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 400;
+    }
+    textarea {
+      width: 100%;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 16px;
+      font-family: inherit;
+      resize: vertical;
+      outline: none;
+    }
+    textarea:focus {
+      border-color: #60a5fa;
+    }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: var(--primary);
+      transition: background 0.15s ease;
+    }
+    .btn:active { transform: scale(0.99); }
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .btn-copy {
+      background: var(--success);
+      margin-top: 10px;
+    }
+    .btn-clear {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      border-radius: 8px;
+      width: auto;
+    }
+    .reply-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      white-space: pre-wrap;
+      font-size: 0.98rem;
+      min-height: 80px;
+    }
+    .error {
+      color: #fca5a5;
+      background: #7f1d1d44;
+      border: 1px solid #ef444466;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      margin-top: 10px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>ReplyMM 🇲🇲</h1>
+      <span class="badge">AI Shop Assistant</span>
+    </header>
+
+    <div class="card">
+      <label for="shopInfo">
+        <span>၁။ ဆိုင်နှင့် ပစ္စည်းအချက်အလက် (Shop Info)</span>
+        <span class="hint" id="saveStatus">Auto-saved ✓</span>
+      </label>
+      <textarea id="shopInfo" rows="5" placeholder="ဥပမာ -&#10;• Oversized T-Shirt - 25,000 Ks (Size: M, L, XL / Color: Black, White)&#10;• Delivery: ရန်ကုန်မြို့တွင်း 3,000 Ks (COD ရ) / နယ်မြို့ 4,500 Ks (ငွေကြိုလွှဲ)&#10;• KBZPay / Wave: 09-763383279"></textarea>
+    </div>
+
+    <div class="card">
+      <label for="customerMessage">
+        <span>၂။ Customer မေးလာသော စာ (Customer Message)</span>
+        <button type="button" class="btn-clear" id="clearBtn">Clear</button>
+      </label>
+      <textarea id="customerMessage" rows="3" placeholder="Customer ပို့လာတဲ့ စာကို ဒီမှာ Paste လုပ်ပါ..."></textarea>
+      <div style="margin-top: 12px;">
+        <button type="button" class="btn" id="generateBtn">✨ Reply ပြန်စာရေးမည်</button>
+      </div>
+      <div class="error" id="errorBox"></div>
+    </div>
+
+    <div class="card" id="resultCard" style="display: none;">
+      <label>
+        <span>၃။ AI ရေးပေးသော ပြန်စာ (Ready to Send)</span>
+      </label>
+      <div class="reply-box" id="replyOutput"></div>
+      <button type="button" class="btn btn-copy" id="copyBtn">📋 စာသား Copy ကူးမည်</button>
+    </div>
+  </div>
+
+  <script>
+    const shopInfoEl = document.getElementById('shopInfo');
+    const customerMsgEl = document.getElementById('customerMessage');
+    const generateBtn = document.getElementById('generateBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const resultCard = document.getElementById('resultCard');
+    const replyOutput = document.getElementById('replyOutput');
+    const copyBtn = document.getElementById('copyBtn');
+    const errorBox = document.getElementById('errorBox');
+    const saveStatus = document.getElementById('saveStatus');
+
+    // Load saved shop info
+    const savedInfo = localStorage.getItem('replymm_shop_info');
+    if (savedInfo) shopInfoEl.value = savedInfo;
+
+    shopInfoEl.addEventListener('input', () => {
+      localStorage.setItem('replymm_shop_info', shopInfoEl.value);
+      saveStatus.textContent = 'Saved ✓';
+    });
+
+    clearBtn.addEventListener('click', () => {
+      customerMsgEl.value = '';
+      errorBox.style.display = 'none';
+      customerMsgEl.focus();
+    });
+
+    generateBtn.addEventListener('click', async () => {
+      const customerMessage = customerMsgEl.value.trim();
+      const shopInfo = shopInfoEl.value.trim();
+
+      errorBox.style.display = 'none';
+
+      if (!customerMessage) {
+        errorBox.textContent = 'Customer မေးလာသော စာကို အရင်ထည့်ပေးပါ။';
+        errorBox.style.display = 'block';
+        return;
+      }
+
+      generateBtn.disabled = true;
+      generateBtn.textContent = '⏳ ပြန်စာ ရေးနေပါသည်...';
+
+      try {
+        const res = await fetch('/api/reply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ shopInfo, customerMessage })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || 'Error generating reply');
+        }
+
+        replyOutput.textContent = data.reply;
+        resultCard.style.display = 'block';
+        copyBtn.textContent = '📋 စာသား Copy ကူးမည်';
+      } catch (err) {
+        errorBox.textContent = 'Error: ' + err.message;
+        errorBox.style.display = 'block';
+      } finally {
+        generateBtn.disabled = false;
+        generateBtn.textContent = '✨ Reply ပြန်စာရေးမည်';
+      }
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(replyOutput.textContent);
+        copyBtn.textContent = '✅ Copy ကူးပြီးပါပြီ!';
+        setTimeout(() => {
+          copyBtn.textContent = '📋 စာသား Copy ကူးမည်';
+        }, 2000);
+      } catch {
+        alert('Copy မရပါက စာသားကို ဖိပြီး Select All -> Copy လုပ်ပေးပါ။');
+      }
+    });
+  </script>
+</body>
+</html>
