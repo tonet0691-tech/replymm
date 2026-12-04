@@ -1,6 +1,7 @@
 export default async function handler(req, res) {
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_SECRET_KEY;
+  const geminiApiKey = process.env.GEMINI_API_KEY;
 
   if (!supabaseUrl || !supabaseKey) {
     return res.status(500).json({ error: 'Missing Supabase environment variables in Vercel.' });
@@ -52,7 +53,7 @@ export default async function handler(req, res) {
     }
   }
 
-  // POST: Save shop settings OR manage products (add_product, toggle_stock, delete_product)
+  // POST: Auto-describe product photo OR save shop settings / manage products
   if (req.method === 'POST') {
     const body = req.body || {};
     const code = (body.access_code || '').trim();
@@ -61,6 +62,66 @@ export default async function handler(req, res) {
     try {
       const { shop, error, status } = await getValidShop(code);
       if (error) return res.status(status).json({ error });
+
+      // 0. One-tap photo auto-describe for Add Product
+      if (body.action === 'describe_product_photo') {
+        if (!geminiApiKey) {
+          return res.status(500).json({ error: 'Missing GEMINI_API_KEY in Vercel.' });
+        }
+        if (!body.imageBase64) {
+          return res.status(400).json({ error: 'Please select a product photo first.' });
+        }
+
+        const promptText = `You are helping an online shop owner catalog a product so an AI chat assistant can recognize it when customers send photos.
+Look closely at the product image and write a concise, accurate visual description (1-2 short sentences, max ~45 words) covering:
+- Item category & cut/fit (e.g., boxy oversized t-shirt, body-fit tee, cargo pants, hoodie, bag, shoe)
+- Primary & secondary colors
+- Any graphic prints, text, logos, embroidery, patterns, or notable design details
+- Visible fabric/finish cues if obvious
+
+Do not guess brand names unless clearly visible. Write naturally in clear Burmese (include key English terms in parentheses if helpful for matching, e.g., "boxy", "graphic print", "logo"). Output ONLY the description text.`;
+
+        const gemRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${geminiApiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: 'user',
+                  parts: [
+                    { text: promptText },
+                    {
+                      inlineData: {
+                        mimeType: body.imageMimeType || 'image/jpeg',
+                        data: body.imageBase64
+                      }
+                    }
+                  ]
+                }
+              ]
+            })
+          }
+        );
+
+        const gemData = await gemRes.json();
+        if (!gemRes.ok) {
+          return res.status(gemRes.status).json({
+            error: gemData?.error?.message || 'Failed to analyze product photo.'
+          });
+        }
+
+        const description = (
+          gemData?.candidates?.[0]?.content?.parts?.[0]?.text || ''
+        ).trim();
+
+        if (!description) {
+          return res.status(500).json({ error: 'Could not generate a description from this photo.' });
+        }
+
+        return res.status(200).json({ success: true, visual_details: description });
+      }
 
       // 1. Add new product
       if (body.action === 'add_product') {
@@ -84,7 +145,7 @@ export default async function handler(req, res) {
           })
         });
 
-                if (!insertRes.ok) {
+        if (!insertRes.ok) {
           const errText = await insertRes.text();
           return res.status(insertRes.status).json({ error: `Failed to add product: ${errText}` });
         }
