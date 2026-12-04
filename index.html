@@ -125,6 +125,24 @@
       width: auto;
       cursor: pointer;
     }
+    .photo-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 10px;
+      background: #0f172a;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+    }
+    .photo-preview {
+      max-height: 76px;
+      max-width: 110px;
+      border-radius: 8px;
+      object-fit: cover;
+      display: none;
+    }
     .reply-box {
       background: #0f172a;
       border: 1px solid var(--border);
@@ -160,7 +178,6 @@
       <span class="badge" id="shopTitleBadge">AI Shop Assistant</span>
     </header>
 
-    <!-- 1. Access Code -->
     <div class="card">
       <label for="accessCode">
         <span>၁။ Shop Access Code</span>
@@ -173,7 +190,6 @@
       <div class="status-msg" id="loadStatus"></div>
     </div>
 
-    <!-- 2. Editable Shop Info & Stock -->
     <div class="card" id="shopSettingsCard" style="display: none;">
       <label for="shopInfo">
         <span>၂။ ဆိုင်နှင့် ပစ္စည်းစာရင်း (Shop Info & Stock)</span>
@@ -196,20 +212,30 @@
       <div class="status-msg" id="saveStatus"></div>
     </div>
 
-    <!-- 3. Test / Generate Customer Reply -->
     <div class="card">
       <label for="customerMessage">
-        <span>၃။ Customer မေးလာသော စာ (Customer Message)</span>
+        <span>၃။ Customer မေးလာသော စာ / ပုံ</span>
         <button type="button" class="btn-ghost" id="clearBtn">Clear</button>
       </label>
       <textarea id="customerMessage" rows="3" placeholder="Customer ပို့လာတဲ့ စာကို ဒီမှာ Paste လုပ်ပါ..."></textarea>
+
+      <div class="photo-bar">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img id="photoPreview" class="photo-preview" alt="Product preview" />
+          <label for="photoInput" class="btn-ghost" style="margin:0;padding:8px 12px;color:#f8fafc;border-color:#475569;">
+            📷 ပုံထည့်ရန် (Photo)
+          </label>
+          <input type="file" id="photoInput" accept="image/*" style="display:none;" />
+        </div>
+        <button type="button" class="btn-ghost" id="removePhotoBtn" style="display:none;">✕ ဖြုတ်မည်</button>
+      </div>
+
       <div style="margin-top: 12px;">
         <button type="button" class="btn" id="generateBtn">✨ Reply ပြန်စာရေးမည်</button>
       </div>
       <div class="status-msg status-err" id="errorBox"></div>
     </div>
 
-    <!-- 4. Output -->
     <div class="card" id="resultCard" style="display: none;">
       <label>
         <span id="resultTitle">AI ရေးပေးသော ပြန်စာ (Ready to Send)</span>
@@ -231,6 +257,9 @@
     const saveShopBtn = document.getElementById('saveShopBtn');
     const saveStatus = document.getElementById('saveStatus');
     const customerMsgEl = document.getElementById('customerMessage');
+    const photoInput = document.getElementById('photoInput');
+    const photoPreview = document.getElementById('photoPreview');
+    const removePhotoBtn = document.getElementById('removePhotoBtn');
     const generateBtn = document.getElementById('generateBtn');
     const clearBtn = document.getElementById('clearBtn');
     const resultCard = document.getElementById('resultCard');
@@ -239,11 +268,61 @@
     const copyBtn = document.getElementById('copyBtn');
     const errorBox = document.getElementById('errorBox');
 
+    let selectedImageBase64 = null;
+    let selectedImageMimeType = null;
+
     function showStatus(el, msg, isOk) {
       el.textContent = msg;
       el.className = 'status-msg ' + (isOk ? 'status-ok' : 'status-err');
       el.style.display = 'block';
     }
+
+    function clearPhoto() {
+      selectedImageBase64 = null;
+      selectedImageMimeType = null;
+      photoInput.value = '';
+      photoPreview.src = '';
+      photoPreview.style.display = 'none';
+      removePhotoBtn.style.display = 'none';
+    }
+
+    photoInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1024;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+          selectedImageBase64 = dataUrl.split(',')[1];
+          selectedImageMimeType = 'image/jpeg';
+          photoPreview.src = dataUrl;
+          photoPreview.style.display = 'block';
+          removePhotoBtn.style.display = 'inline-block';
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    removePhotoBtn.addEventListener('click', clearPhoto);
 
     async function loadShopData() {
       const code = accessCodeEl.value.trim();
@@ -282,14 +361,12 @@
 
     loadShopBtn.addEventListener('click', loadShopData);
 
-    // Auto-load saved access code on open
     const savedCode = localStorage.getItem('replymm_access_code');
     if (savedCode) {
       accessCodeEl.value = savedCode;
       loadShopData();
     }
 
-    // One-tap Burmese template helper for easy editing
     templateBtn.addEventListener('click', () => {
       const sample = `• ပစ္စည်း ၁ - 25,000 Ks (Size: M, L, XL / Color: အနက်, အဖြူ) [In Stock]\n• ပစ္စည်း ၂ - 35,000 Ks (Size: Free Size) [Out of Stock]\n• Delivery - ရန်ကုန်မြို့တွင်း 3,000 Ks (COD ရ) / နယ်မြို့ 4,500 Ks (ငွေကြိုလွှဲ)\n• ငွေလွှဲရန် - KBZPay / Wave: 09-XXXXXXXXX`;
       shopInfoEl.value = shopInfoEl.value.trim()
@@ -297,7 +374,6 @@
         : sample;
     });
 
-    // Save shop info & tone to Supabase
     saveShopBtn.addEventListener('click', async () => {
       const access_code = accessCodeEl.value.trim();
       const shop_info = shopInfoEl.value;
@@ -330,6 +406,7 @@
 
     clearBtn.addEventListener('click', () => {
       customerMsgEl.value = '';
+      clearPhoto();
       errorBox.style.display = 'none';
       customerMsgEl.focus();
     });
@@ -346,8 +423,8 @@
         return;
       }
 
-      if (!customerMessage) {
-        errorBox.textContent = 'Customer မေးလာသော စာကို အရင်ထည့်ပေးပါ။';
+      if (!customerMessage && !selectedImageBase64) {
+        errorBox.textContent = 'Customer မေးလာသော စာ သို့မဟုတ် ပုံကို ထည့်ပေးပါ။';
         errorBox.style.display = 'block';
         return;
       }
@@ -359,7 +436,12 @@
         const res = await fetch('/api/reply', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ access_code, customerMessage })
+          body: JSON.stringify({
+            access_code,
+            customerMessage,
+            imageBase64: selectedImageBase64,
+            imageMimeType: selectedImageMimeType
+          })
         });
 
         const data = await res.json();
