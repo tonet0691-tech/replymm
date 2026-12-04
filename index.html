@@ -12,7 +12,6 @@
       --text: #f8fafc;
       --muted: #94a3b8;
       --primary: #2563eb;
-      --primary-hover: #1d4ed8;
       --success: #16a34a;
       --danger: #ef4444;
     }
@@ -45,7 +44,7 @@
       color: #60a5fa;
       border: 1px solid #3b82f655;
       font-size: 0.75rem;
-      padding: 3px 8px;
+      padding: 3px 10px;
       border-radius: 999px;
       font-weight: 600;
     }
@@ -63,13 +62,18 @@
       font-size: 0.9rem;
       font-weight: 600;
       margin-bottom: 8px;
+      gap: 8px;
     }
     .hint {
       font-size: 0.75rem;
       color: var(--muted);
       font-weight: 400;
     }
-    input, textarea {
+    .row {
+      display: flex;
+      gap: 8px;
+    }
+    input, textarea, select {
       width: 100%;
       background: #0f172a;
       color: var(--text);
@@ -80,41 +84,46 @@
       font-family: inherit;
       outline: none;
     }
-    textarea {
-      resize: vertical;
-    }
-    input:focus, textarea:focus {
-      border-color: #60a5fa;
-    }
+    textarea { resize: vertical; }
+    input:focus, textarea:focus, select:focus { border-color: #60a5fa; }
     .btn {
       width: 100%;
       border: none;
       border-radius: 12px;
-      padding: 14px;
-      font-size: 1rem;
+      padding: 13px;
+      font-size: 0.98rem;
       font-weight: 700;
       cursor: pointer;
       color: #fff;
       background: var(--primary);
-      transition: background 0.15s ease;
+      transition: opacity 0.15s ease;
     }
     .btn:active { transform: scale(0.99); }
-    .btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-sm {
+      width: auto;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+    .btn-save {
+      background: #0ea5e9;
+      margin-top: 10px;
     }
     .btn-copy {
       background: var(--success);
       margin-top: 10px;
     }
-    .btn-clear {
+    .btn-ghost {
       background: transparent;
       border: 1px solid var(--border);
       color: var(--muted);
-      padding: 6px 10px;
-      font-size: 0.78rem;
+      padding: 5px 10px;
+      font-size: 0.76rem;
       border-radius: 8px;
       width: auto;
+      cursor: pointer;
     }
     .reply-box {
       background: #0f172a;
@@ -125,15 +134,22 @@
       font-size: 0.98rem;
       min-height: 80px;
     }
-    .error {
+    .status-msg {
+      font-size: 0.85rem;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      display: none;
+    }
+    .status-ok {
+      color: #86efac;
+      background: #14532d55;
+      border: 1px solid #22c55e66;
+    }
+    .status-err {
       color: #fca5a5;
       background: #7f1d1d44;
       border: 1px solid #ef444466;
-      padding: 10px 12px;
-      border-radius: 10px;
-      font-size: 0.88rem;
-      margin-top: 10px;
-      display: none;
     }
   </style>
 </head>
@@ -141,29 +157,59 @@
   <div class="container">
     <header>
       <h1>ReplyMM 🇲🇲</h1>
-      <span class="badge">AI Shop Assistant</span>
+      <span class="badge" id="shopTitleBadge">AI Shop Assistant</span>
     </header>
 
+    <!-- 1. Access Code -->
     <div class="card">
       <label for="accessCode">
-        <span>Shop Access Code</span>
-        <span class="hint" id="shopBadge">Saved ✓</span>
+        <span>၁။ Shop Access Code</span>
+        <span class="hint" id="codeHint">Enter your code</span>
       </label>
-      <input type="text" id="accessCode" placeholder="ဥပမာ - TEST123" autocomplete="off" />
+      <div class="row">
+        <input type="text" id="accessCode" placeholder="ဥပမာ - TEST123" autocomplete="off" />
+        <button type="button" class="btn btn-sm" id="loadShopBtn">Load</button>
+      </div>
+      <div class="status-msg" id="loadStatus"></div>
     </div>
 
+    <!-- 2. Editable Shop Info & Stock -->
+    <div class="card" id="shopSettingsCard" style="display: none;">
+      <label for="shopInfo">
+        <span>၂။ ဆိုင်နှင့် ပစ္စည်းစာရင်း (Shop Info & Stock)</span>
+        <button type="button" class="btn-ghost" id="templateBtn">+ Template ထည့်ရန်</button>
+      </label>
+      <textarea id="shopInfo" rows="6" placeholder="ပစ္စည်းအမည်၊ ဈေးနှုန်း၊ Size၊ အရောင်၊ Delivery ခ နှင့် ငွေလွှဲနံပါတ်များကို ဒီမှာ ရေးထည့်ပါ..."></textarea>
+
+      <div style="margin-top: 10px;">
+        <label for="toneSelect">
+          <span>AI စကားပြောပုံစံ (Tone)</span>
+        </label>
+        <select id="toneSelect">
+          <option value="polite_friendly">ယဉ်ကျေးဖော်ရွေသော ပုံစံ (Polite & Friendly)</option>
+          <option value="genz_casual">Gen-Z / လူငယ်ဆန်ဆန် ပေါ့ပေါ့ပါးပါး (Casual)</option>
+          <option value="formal_business">လုပ်ငန်းသုံး တည်ငြိမ်သော ပုံစံ (Formal)</option>
+        </select>
+      </div>
+
+      <button type="button" class="btn btn-save" id="saveShopBtn">💾 အချက်အလက် သိမ်းမည် (Save)</button>
+      <div class="status-msg" id="saveStatus"></div>
+    </div>
+
+    <!-- 3. Test / Generate Customer Reply -->
     <div class="card">
       <label for="customerMessage">
-        <span>Customer မေးလာသော စာ (Customer Message)</span>
-        <button type="button" class="btn-clear" id="clearBtn">Clear</button>
+        <span>၃။ Customer မေးလာသော စာ (Customer Message)</span>
+        <button type="button" class="btn-ghost" id="clearBtn">Clear</button>
       </label>
       <textarea id="customerMessage" rows="3" placeholder="Customer ပို့လာတဲ့ စာကို ဒီမှာ Paste လုပ်ပါ..."></textarea>
       <div style="margin-top: 12px;">
         <button type="button" class="btn" id="generateBtn">✨ Reply ပြန်စာရေးမည်</button>
       </div>
-      <div class="error" id="errorBox"></div>
+      <div class="status-msg status-err" id="errorBox"></div>
     </div>
 
+    <!-- 4. Output -->
     <div class="card" id="resultCard" style="display: none;">
       <label>
         <span id="resultTitle">AI ရေးပေးသော ပြန်စာ (Ready to Send)</span>
@@ -175,6 +221,15 @@
 
   <script>
     const accessCodeEl = document.getElementById('accessCode');
+    const loadShopBtn = document.getElementById('loadShopBtn');
+    const loadStatus = document.getElementById('loadStatus');
+    const shopTitleBadge = document.getElementById('shopTitleBadge');
+    const shopSettingsCard = document.getElementById('shopSettingsCard');
+    const shopInfoEl = document.getElementById('shopInfo');
+    const toneSelectEl = document.getElementById('toneSelect');
+    const templateBtn = document.getElementById('templateBtn');
+    const saveShopBtn = document.getElementById('saveShopBtn');
+    const saveStatus = document.getElementById('saveStatus');
     const customerMsgEl = document.getElementById('customerMessage');
     const generateBtn = document.getElementById('generateBtn');
     const clearBtn = document.getElementById('clearBtn');
@@ -183,14 +238,94 @@
     const replyOutput = document.getElementById('replyOutput');
     const copyBtn = document.getElementById('copyBtn');
     const errorBox = document.getElementById('errorBox');
-    const shopBadge = document.getElementById('shopBadge');
 
+    function showStatus(el, msg, isOk) {
+      el.textContent = msg;
+      el.className = 'status-msg ' + (isOk ? 'status-ok' : 'status-err');
+      el.style.display = 'block';
+    }
+
+    async function loadShopData() {
+      const code = accessCodeEl.value.trim();
+      if (!code) {
+        showStatus(loadStatus, 'Access Code အရင်ထည့်ပေးပါ။', false);
+        return;
+      }
+
+      localStorage.setItem('replymm_access_code', code);
+      loadShopBtn.disabled = true;
+      loadShopBtn.textContent = '...';
+      loadStatus.style.display = 'none';
+
+      try {
+        const res = await fetch(`/api/shop?access_code=${encodeURIComponent(code)}`);
+        const data = await res.json();
+
+        if (!res.ok) {
+          shopSettingsCard.style.display = 'none';
+          throw new Error(data.error || 'Shop not found');
+        }
+
+        shopTitleBadge.textContent = data.shop_name;
+        shopInfoEl.value = data.shop_info || '';
+        toneSelectEl.value = data.tone || 'polite_friendly';
+        shopSettingsCard.style.display = 'block';
+        saveStatus.style.display = 'none';
+        showStatus(loadStatus, `✅ ${data.shop_name} အချက်အလက်များ ဖွင့်ပြီးပါပြီ။`, true);
+      } catch (err) {
+        showStatus(loadStatus, 'Error: ' + err.message, false);
+      } finally {
+        loadShopBtn.disabled = false;
+        loadShopBtn.textContent = 'Load';
+      }
+    }
+
+    loadShopBtn.addEventListener('click', loadShopData);
+
+    // Auto-load saved access code on open
     const savedCode = localStorage.getItem('replymm_access_code');
-    if (savedCode) accessCodeEl.value = savedCode;
+    if (savedCode) {
+      accessCodeEl.value = savedCode;
+      loadShopData();
+    }
 
-    accessCodeEl.addEventListener('input', () => {
-      localStorage.setItem('replymm_access_code', accessCodeEl.value.trim());
-      shopBadge.textContent = 'Saved ✓';
+    // One-tap Burmese template helper for easy editing
+    templateBtn.addEventListener('click', () => {
+      const sample = `• ပစ္စည်း ၁ - 25,000 Ks (Size: M, L, XL / Color: အနက်, အဖြူ) [In Stock]\n• ပစ္စည်း ၂ - 35,000 Ks (Size: Free Size) [Out of Stock]\n• Delivery - ရန်ကုန်မြို့တွင်း 3,000 Ks (COD ရ) / နယ်မြို့ 4,500 Ks (ငွေကြိုလွှဲ)\n• ငွေလွှဲရန် - KBZPay / Wave: 09-XXXXXXXXX`;
+      shopInfoEl.value = shopInfoEl.value.trim()
+        ? shopInfoEl.value.trim() + '\n\n' + sample
+        : sample;
+    });
+
+    // Save shop info & tone to Supabase
+    saveShopBtn.addEventListener('click', async () => {
+      const access_code = accessCodeEl.value.trim();
+      const shop_info = shopInfoEl.value;
+      const tone = toneSelectEl.value;
+
+      saveShopBtn.disabled = true;
+      saveShopBtn.textContent = '⏳ သိမ်းနေပါသည်...';
+      saveStatus.style.display = 'none';
+
+      try {
+        const res = await fetch('/api/shop', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ access_code, shop_info, tone })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || 'Failed to save');
+        }
+
+        showStatus(saveStatus, '✅ သိမ်းပြီးပါပြီ! AI သည် အချက်အလက်အသစ်ဖြင့် ဖြေပေးပါမည်။', true);
+      } catch (err) {
+        showStatus(saveStatus, 'Error: ' + err.message, false);
+      } finally {
+        saveShopBtn.disabled = false;
+        saveShopBtn.textContent = '💾 အချက်အလက် သိမ်းမည် (Save)';
+      }
     });
 
     clearBtn.addEventListener('click', () => {
@@ -206,7 +341,7 @@
       errorBox.style.display = 'none';
 
       if (!access_code) {
-        errorBox.textContent = 'Shop Access Code (ဥပမာ TEST123) ကို အရင်ထည့်ပေးပါ။';
+        errorBox.textContent = 'Shop Access Code ကို အရင်ထည့်ပေးပါ။';
         errorBox.style.display = 'block';
         return;
       }
