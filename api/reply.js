@@ -4,14 +4,15 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { access_code, customerMessage } = req.body || {};
+    const { access_code, customerMessage, imageBase64, imageMimeType } = req.body || {};
 
     if (!access_code || !access_code.trim()) {
       return res.status(400).json({ error: 'Access code is required.' });
     }
 
-    if (!customerMessage || !customerMessage.trim()) {
-      return res.status(400).json({ error: 'Please enter a customer message.' });
+    const cleanMsg = (customerMessage || '').trim();
+    if (!cleanMsg && !imageBase64) {
+      return res.status(400).json({ error: 'Please enter a message or attach a photo.' });
     }
 
     const supabaseUrl = process.env.SUPABASE_URL;
@@ -22,7 +23,6 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: 'Missing server environment variables in Vercel.' });
     }
 
-    // 1. Look up the shop in Supabase by access_code
     const dbRes = await fetch(
       `${supabaseUrl}/rest/v1/shops?access_code=eq.${encodeURIComponent(access_code.trim())}&select=shop_name,shop_info,tone,expires_at`,
       {
@@ -40,27 +40,46 @@ export default async function handler(req, res) {
       return res.status(404).json({ error: 'Invalid access code.' });
     }
 
-    // 2. Check if their 30-day subscription is still active
     if (shop.expires_at && new Date(shop.expires_at) < new Date()) {
       return res.status(403).json({ error: 'Subscription expired. Please renew your plan.' });
     }
 
-    // 3. Build prompt using the shop's saved info & tone
-    const systemPrompt = `You are a helpful, polite, and natural Burmese customer service assistant for "${shop.shop_name}".
-Tone style: ${shop.tone || 'polite_friendly'}.
+    const toneGuide = {
+      genz_casual:
+        'Talk like a real young Myanmar online shop admin/chat moderator—chill, warm, natural Yangon/Myanmar chat style (like "ဟိုင်ရှင့်", "ဗျာ", "နော်", "လေ"). Keep it short like a real DM, not a formal essay or robotic bullet list.',
+      polite_friendly:
+        'Talk like a real, warm, helpful Myanmar shop admin—polite and natural in chat without sounding stiff, scripted, or overly repetitive.',
+      formal_business:
+        'Talk clearly and politely like a professional shop representative in natural Burmese or English.'
+    }[shop.tone] || 'Talk like a real, natural, helpful Myanmar shop admin in chat.';
+
+    const systemPrompt = `You are a real human customer chat admin for "${shop.shop_name}".
+${toneGuide}
 
 STRICT RULES:
-1. Reply in natural, friendly, professional Burmese (Myanmar Unicode) suitable for TikTok Shop, Facebook Messenger, or Viber customers (or English if the customer writes in English).
-2. Answer ONLY using the exact Shop & Product Information provided below.
-3. NEVER invent, guess, or assume prices, stock availability, sizes, colors, delivery fees, or payment methods that are not explicitly listed below.
-4. If the customer asks about something missing or unclear in the shop info, clearly tell the seller in a short bracketed note at the end like "[ဆိုင်ရှင် အတည်ပြုရန်: ...]" that this detail needs confirmation from the shop owner before sending, and do NOT make up an answer.
-5. Keep replies clear, warm, and ready to copy-paste.`;
+1. Match the customer's language naturally (Burmese Unicode, Romanized/casual chat if needed, or English).
+2. If a customer sends a product photo:
+   - First describe what item/style/color you see in the photo in plain words.
+   - Compare it ONLY against the SHOP & PRODUCT INFORMATION below.
+   - If the exact product or a close matching item is listed in SHOP & PRODUCT INFORMATION, say so naturally and share only the exact price, sizes, colors, or delivery info from the list.
+   - If that product is NOT in SHOP & PRODUCT INFORMATION, say honestly like a real admin that you don't have that exact item listed right now, and add a short bracketed note at the end like "[ဆိုင်ရှင် အတည်ပြုရန်: ပုံထဲက ပစ္စည်းမျိုး တင်ရောင်းဖို့ ရှိ/မရှိ]" so the shop owner knows to check.
+3. NEVER invent prices, sizes, colors, stock, delivery fees, or payment info not written in SHOP & PRODUCT INFORMATION.
+4. Write like a real person texting on a phone—concise, natural, no robotic headers or trailing filler.`;
 
-    const userPrompt = `SHOP & PRODUCT INFORMATION:
-${shop.shop_info || 'No shop info provided yet.'}
+    const parts = [
+      {
+        text: `SHOP & PRODUCT INFORMATION:\n${shop.shop_info || 'No shop info provided yet.'}\n\nCUSTOMER MESSAGE:\n${cleanMsg || '(Customer sent a photo asking if you have this product)'}`
+      }
+    ];
 
-CUSTOMER MESSAGE:
-${customerMessage}`;
+    if (imageBase64) {
+      parts.push({
+        inlineData: {
+          mimeType: imageMimeType || 'image/jpeg',
+          data: imageBase64
+        }
+      });
+    }
 
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
@@ -74,7 +93,7 @@ ${customerMessage}`;
           contents: [
             {
               role: 'user',
-              parts: [{ text: userPrompt }]
+              parts
             }
           ]
         })
