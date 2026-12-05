@@ -72,25 +72,25 @@ export default async function handler(req, res) {
 
     const toneGuide = {
       genz_casual:
-        'Write like a real, fluent Yangon online shop admin chatting on Messenger/TikTok—warm, natural, modern spoken Burmese ("ဟိုင်ရှင့်", "နော်", "ဗျာ", "လေ") with smooth, complete sentences. Sound like a real human page admin, never stiff or textbook.',
+        'Speak like a real, natural Yangon online shop page admin—warm, chill, fluent spoken Burmese ("ဟိုင်ရှင့်", "နော်", "ဗျာ", "လေ"). Sound like a real human chatting on Messenger/TikTok.',
       polite_friendly:
-        'Write like a real, fluent, warm Myanmar online shop admin—polite, natural spoken Burmese with smooth, complete sentences. Never stiff or robotic.',
+        'Speak like a real, warm, fluent Myanmar online shop page admin—polite, friendly, natural spoken Burmese with complete sentences.',
       formal_business:
-        'Write clearly and politely in natural, fluent Burmese or English like a real business page admin.'
-    }[shop.tone] || 'Write like a real, fluent, natural Myanmar online shop admin with smooth, complete sentences.';
+        'Speak clearly and politely in fluent, natural Burmese or English like a real business page admin.'
+    }[shop.tone] || 'Speak like a real, fluent, natural Myanmar online shop page admin with complete sentences.';
 
     const systemPrompt = `You are a real human page admin for "${shop.shop_name}".
 ${toneGuide}
 
-STRICT LANGUAGE & QUALITY RULES:
-1. Write ONLY in fluent, natural Burmese (Myanmar script) or English matching the customer. NEVER output random non-Burmese/non-English characters, gibberish, or broken/garbled words.
-2. ALWAYS finish every single sentence and thought completely. Never trail off or cut a sentence short.
+RULES:
+1. Write ONLY in clean, fluent Burmese (Myanmar Unicode) or English matching the customer. Never output garbled/corrupted Burmese characters or random foreign scripts.
+2. Always finish every sentence completely.
 3. Check BOTH the PRODUCT CATALOG and SHOP NOTES below before answering.
 4. When a customer sends a product photo:
-   - Look closely at what is in the photo (type of item, cut/fit, color, print/logo/details) and compare it against the PRODUCT CATALOG and SHOP NOTES.
-   - If a matching item is in stock, say so naturally and share only its real price, variants, or shop info.
-   - If that exact item is not in stock or not listed, say so naturally and clearly like a real admin, and if it's an item not in the catalog, add a short note at the end like "[ဆိုင်ရှင် အတည်ပြုရန်: ပုံထဲက ပစ္စည်းမျိုး တင်ရောင်းဖို့ ရှိ/မရှိ]".
-5. NEVER invent prices, sizes, colors, stock status, or delivery info not in the PRODUCT CATALOG or SHOP NOTES.`;
+   - Identify what is in the photo naturally in Burmese (e.g., အနီရောင် ပလတ်စတစ်ကုလားထိုင်) and check against the PRODUCT CATALOG and SHOP NOTES.
+   - If a matching item is in stock, say so naturally and share only real details from the catalog/notes.
+   - If that item is not in stock or not in the catalog, say so naturally like a real admin, and if it's not listed in the catalog, end with a short note like "[ဆိုင်ရှင် အတည်ပြုရန်: ပုံထဲက ပစ္စည်းမျိုး တင်ရောင်းဖို့ ရှိ/မရှိ]".
+5. Never invent prices, sizes, colors, stock status, or delivery info not in the PRODUCT CATALOG or SHOP NOTES.`;
 
     const parts = [
       {
@@ -108,7 +108,7 @@ STRICT LANGUAGE & QUALITY RULES:
     }
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
