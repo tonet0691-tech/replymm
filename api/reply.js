@@ -13,7 +13,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { shop_id, customer_message, image_base64, mime_type } = req.body || {};
+    const { shop_id, customer_message, image_base64, mime_type, history } = req.body || {};
 
     if (!shop_id) {
       return res.status(400).json({ error: 'shop_id is required' });
@@ -66,14 +66,30 @@ ${shop.delivery_rules || 'Standard delivery applies.'}
 PRODUCT CATALOG:
 ${catalogText}
 
-STRICT INVENTORY & ORDER RULES:
+STRICT INVENTORY, MEMORY & FORMATTING RULES:
 1. Respond in natural, fluent Burmese (Unicode). Never cut off sentences.
-2. If the customer sends a photo, match it carefully against the Visual descriptions in the PRODUCT CATALOG and reply with its exact name, price, variants, and remaining stock.
-3. If an item is SOLD OUT (0 left), politely apologize and tell the customer it is currently sold out—NEVER accept an order for a sold-out item.
-4. If the customer asks to buy more pieces than the remaining stock count, tell them only X pieces are left and ask if they want those.
-5. When a customer clearly confirms an order (provides their Name, Phone number, and Delivery Address for an IN STOCK item), confirm their order warmly AND on the very last line of your response output this exact hidden tag:
+2. NEVER use markdown asterisks like **bold** or *italic*—write plain text with clean line breaks and emojis so it looks natural in Facebook Messenger.
+3. Use the conversation history to remember which product, size, or quantity the customer asked about earlier in the chat.
+4. If the customer sends a photo, match it carefully against the Visual descriptions in the PRODUCT CATALOG and reply with its exact name, price, variants, and remaining stock.
+5. If an item is SOLD OUT (0 left), politely apologize and tell the customer it is currently sold out—NEVER accept an order for a sold-out item.
+6. If the customer asks to buy more pieces than the remaining stock count, tell them only X pieces are left and ask if they want those.
+7. When a customer clearly confirms an order (has chosen an IN STOCK item and provided their Name, Phone number, and Delivery Address across the conversation), confirm their order warmly AND on the very last line of your response output this exact hidden tag:
 [ORDER_CONFIRMED:{"product_id":"EXACT_ID_FROM_CATALOG","qty":1}]
-(Replace EXACT_ID_FROM_CATALOG with the product's UUID and qty with the integer quantity ordered. Only output this tag when the customer actually gave their name/phone/address to place the order—not when they are just asking prices.)`;
+(Replace EXACT_ID_FROM_CATALOG with the product's UUID and qty with the integer quantity ordered. Only output this tag once when the customer actually provides their name/phone/address to finalize the order.)`;
+
+    // Build multi-turn contents array from recent chat history (last 12 messages)
+    const contents = [];
+    if (Array.isArray(history)) {
+      const recent = history.slice(-12);
+      for (const turn of recent) {
+        if (turn && (turn.role === 'user' || turn.role === 'model') && turn.text) {
+          contents.push({
+            role: turn.role,
+            parts: [{ text: String(turn.text) }]
+          });
+        }
+      }
+    }
 
     const userParts = [];
     if (customer_message && customer_message.trim()) {
@@ -91,6 +107,8 @@ STRICT INVENTORY & ORDER RULES:
       });
     }
 
+    contents.push({ role: 'user', parts: userParts });
+
     const geminiRes = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${process.env.GEMINI_API_KEY}`,
       {
@@ -98,7 +116,7 @@ STRICT INVENTORY & ORDER RULES:
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: 'user', parts: userParts }],
+          contents,
           generationConfig: {
             maxOutputTokens: 1024,
             temperature: 0.4
@@ -114,7 +132,6 @@ STRICT INVENTORY & ORDER RULES:
 
     let stockUpdated = false;
 
-    // Check if AI confirmed an order and deduct stock automatically
     const orderMatch = rawReply.match(/\[ORDER_CONFIRMED:(\{.*?\})\]/);
     if (orderMatch) {
       try {
@@ -129,7 +146,6 @@ STRICT INVENTORY & ORDER RULES:
       } catch (e) {
         console.error('Order tag parse error:', e);
       }
-      // Remove the hidden tag so customers never see it
       rawReply = rawReply.replace(/\[ORDER_CONFIRMED:\{.*?\}\]/g, '').trim();
     }
 
