@@ -13,6 +13,15 @@ export default async function handler(req, res) {
     'Content-Type': 'application/json'
   };
 
+  function generateAccessCode(shopName) {
+    const prefix = (shopName || 'SHOP')
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .toUpperCase()
+      .slice(0, 5) || 'SHOP';
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    return `${prefix}-${rand}`;
+  }
+
   async function getValidShop(code) {
     const dbRes = await fetch(
       `${supabaseUrl}/rest/v1/shops?access_code=eq.${encodeURIComponent(code)}&select=id,shop_name,shop_info,tone,expires_at`,
@@ -46,6 +55,7 @@ export default async function handler(req, res) {
         shop_name: shop.shop_name,
         shop_info: shop.shop_info || '',
         tone: shop.tone || 'polite_friendly',
+        expires_at: shop.expires_at || null,
         products: Array.isArray(products) ? products : []
       });
     } catch (err) {
@@ -53,9 +63,70 @@ export default async function handler(req, res) {
     }
   }
 
-  // POST: Auto-describe product photo OR save shop settings / manage products
+  // POST: Create shop OR manage products / settings
   if (req.method === 'POST') {
     const body = req.body || {};
+
+    // Self-serve onboarding: Create new shop with 7-day trial
+    if (body.action === 'create_shop') {
+      const shopName = (body.shop_name || '').trim();
+      if (!shopName) {
+        return res.status(400).json({ error: 'ဆိုင်အမည် (Shop Name) ထည့်ပေးပါ။' });
+      }
+
+      const customCode = (body.custom_code || '')
+        .trim()
+        .replace(/\s+/g, '-')
+        .toUpperCase();
+      const accessCode = customCode || generateAccessCode(shopName);
+      const tone = body.tone || 'polite_friendly';
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+      try {
+        // Check if code already exists
+        const checkRes = await fetch(
+          `${supabaseUrl}/rest/v1/shops?access_code=eq.${encodeURIComponent(accessCode)}&select=id`,
+          { headers }
+        );
+        const existing = await checkRes.json();
+        if (Array.isArray(existing) && existing.length > 0) {
+          return res.status(409).json({
+            error: `Access code "${accessCode}" ရှိပြီးသားဖြစ်နေပါသည်။ တခြား code တစ်ခု ရွေးပေးပါ။`
+          });
+        }
+
+        const createRes = await fetch(`${supabaseUrl}/rest/v1/shops`, {
+          method: 'POST',
+          headers: { ...headers, Prefer: 'return=representation' },
+          body: JSON.stringify({
+            shop_name: shopName,
+            access_code: accessCode,
+            shop_info: '',
+            tone,
+            expires_at: expiresAt
+          })
+        });
+
+        if (!createRes.ok) {
+          const errText = await createRes.text();
+          return res.status(createRes.status).json({ error: `Failed to create shop: ${errText}` });
+        }
+
+        const created = await createRes.json();
+        const newShop = created[0];
+
+        return res.status(200).json({
+          success: true,
+          access_code: newShop.access_code,
+          shop_name: newShop.shop_name,
+          tone: newShop.tone,
+          expires_at: newShop.expires_at
+        });
+      } catch (err) {
+        return res.status(500).json({ error: err.message || 'Server error.' });
+      }
+    }
+
     const code = (body.access_code || '').trim();
     if (!code) return res.status(400).json({ error: 'Access code is required.' });
 
