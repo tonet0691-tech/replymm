@@ -2,856 +2,550 @@
 <html lang="my">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ReplyMM — AI Customer Reply Assistant</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReplyMM — AI Shop Admin</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
+      --bg: #0b0f17;
+      --card: #141b29;
+      --border: #243047;
+      --text: #f1f5f9;
       --muted: #94a3b8;
-      --primary: #2563eb;
-      --success: #16a34a;
-      --danger: #ef4444;
+      --blue: #2563eb;
+      --blue-hover: #1d4ed8;
+      --green: #16a34a;
+      --red: #dc2626;
+      --amber: #d97706;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body {
-      margin: 0;
-      padding: 16px;
-      font-family: -apple-system, BlinkMacSystemFont, "Pyidaungsu", "Myanmar Text", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
+      margin: 0; background: var(--bg); color: var(--text);
+      padding: 16px; max-width: 540px; margin-inline: auto; line-height: 1.5;
     }
-    .container { max-width: 540px; margin: 0 auto; }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-    }
-    h1 { font-size: 1.35rem; margin: 0; letter-spacing: -0.02em; }
-    .badge {
-      background: #1d4ed833;
-      color: #60a5fa;
-      border: 1px solid #3b82f655;
-      font-size: 0.75rem;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-weight: 600;
-    }
+    h1, h2, h3 { margin: 0 0 10px; }
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 14px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; margin-bottom: 16px;
     }
-    label {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.9rem;
-      font-weight: 600;
-      margin-bottom: 8px;
-      gap: 8px;
-    }
-    .hint { font-size: 0.75rem; color: var(--muted); font-weight: 400; }
-    .row { display: flex; gap: 8px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
     input, textarea, select {
-      width: 100%;
-      background: #0f172a;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 11px 12px;
-      font-size: 16px;
-      font-family: inherit;
-      outline: none;
+      width: 100%; padding: 11px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: #0d1320; color: var(--text);
+      font-size: 15px;
     }
-    textarea { resize: vertical; }
-    input:focus, textarea:focus, select:focus { border-color: #60a5fa; }
-    .btn {
-      width: 100%;
-      border: none;
-      border-radius: 12px;
-      padding: 13px;
-      font-size: 0.98rem;
-      font-weight: 700;
-      cursor: pointer;
-      color: #fff;
-      background: var(--primary);
-      transition: opacity 0.15s ease;
+    textarea { min-height: 82px; resize: vertical; }
+    button {
+      border: none; border-radius: 10px; padding: 12px 16px;
+      font-size: 15px; font-weight: 600; cursor: pointer; color: #fff;
     }
-    .btn:active { transform: scale(0.99); }
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-sm { width: auto; padding: 10px 14px; font-size: 0.88rem; border-radius: 10px; white-space: nowrap; }
-    .btn-save { background: #0ea5e9; margin-top: 10px; }
-    .btn-copy { background: var(--success); margin-top: 10px; }
-    .btn-ghost {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      padding: 5px 10px;
-      font-size: 0.76rem;
-      border-radius: 8px;
-      width: auto;
-      cursor: pointer;
+    .btn-primary { background: var(--blue); width: 100%; }
+    .btn-primary:hover { background: var(--blue-hover); }
+    .btn-secondary { background: #1e293b; color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-green { background: rgba(22, 163, 74, 0.2); color: #4ade80; border: 1px solid #16a34a; }
+    .btn-red-badge { background: rgba(220, 38, 38, 0.2); color: #f87171; border: 1px solid #dc2626; }
+    .btn-edit { background: rgba(37, 99, 235, 0.2); color: #60a5fa; border: 1px solid #2563eb; }
+    .btn-del { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .between { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .product-item {
+      background: #0f1623; border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; margin-top: 10px;
     }
-    .btn-ai-fill {
-      background: #1e3a8a;
-      border: 1px solid #3b82f688;
-      color: #bfdbfe;
-      padding: 7px 11px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      border-radius: 9px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .btn-ai-fill:disabled { opacity: 0.6; cursor: not-allowed; }
-    .prod-form {
-      background: #0f172a;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      margin-bottom: 12px;
-      display: grid;
-      gap: 8px;
-    }
-    .onboard-box {
-      background: #0f172a;
-      border: 1px solid #3b82f655;
-      border-radius: 10px;
-      padding: 11px;
-      margin-top: 10px;
-      display: none;
-      gap: 8px;
-    }
-    .trial-pill {
-      display: inline-block;
-      margin-top: 8px;
-      font-size: 0.76rem;
-      color: #93c5fd;
-      background: #1e3a8a66;
-      border: 1px solid #3b82f655;
-      padding: 3px 9px;
-      border-radius: 999px;
-    }
-    .prod-photo-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      padding: 6px 2px;
-    }
-    .prod-thumb {
-      height: 44px;
-      width: 44px;
-      border-radius: 8px;
-      object-fit: cover;
-      border: 1px solid var(--border);
-      display: none;
-    }
-    .prod-item {
-      background: #0f172a;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 8px;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-    }
-    .prod-meta { font-size: 0.82rem; color: var(--muted); margin-top: 2px; }
+    .prod-title { font-weight: 700; font-size: 16px; }
+    .prod-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .prod-desc { font-size: 13px; color: #cbd5e1; margin-top: 8px; }
+    .actions-col { display: flex; flex-direction: column; gap: 6px; min-width: 105px; }
+    .hidden { display: none !important; }
     .pill {
-      border: none;
-      border-radius: 999px;
-      padding: 4px 10px;
-      font-size: 0.75rem;
-      font-weight: 700;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .pill-in { background: #14532d; color: #86efac; }
-    .pill-out { background: #7f1d1d; color: #fca5a5; }
-    .photo-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-top: 10px;
-      padding: 10px;
-      background: #0f172a;
-      border: 1px dashed var(--border);
-      border-radius: 10px;
-    }
-    .photo-preview {
-      max-height: 76px;
-      max-width: 110px;
-      border-radius: 8px;
-      object-fit: cover;
-      display: none;
+      display: inline-block; font-size: 12px; padding: 3px 9px;
+      border-radius: 999px; background: #1e293b; color: #93c5fd;
     }
     .reply-box {
-      background: #0f172a;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      white-space: pre-wrap;
-      font-size: 0.98rem;
-      min-height: 80px;
+      background: #0d1320; border: 1px solid #1d4ed8; border-radius: 12px;
+      padding: 14px; margin-top: 12px; white-space: pre-wrap; font-size: 15px;
     }
-    .status-msg {
-      font-size: 0.85rem;
-      margin-top: 8px;
-      padding: 8px 10px;
-      border-radius: 8px;
-      display: none;
-    }
-    .status-ok { color: #86efac; background: #14532d55; border: 1px solid #22c55e66; }
-    .status-err { color: #fca5a5; background: #7f1d1d44; border: 1px solid #ef444466; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>ReplyMM 🇲🇲</h1>
-      <span class="badge" id="shopTitleBadge">AI Shop Assistant</span>
-    </header>
 
-    <!-- 1. Access Code & New Shop Onboarding -->
-    <div class="card">
-      <label for="accessCode">
-        <span>၁။ Shop Access Code</span>
-        <button type="button" class="btn-ghost" id="toggleOnboardBtn">+ ဆိုင်အသစ်ဖွင့်မည်</button>
-      </label>
-      <div class="row">
-        <input type="text" id="accessCode" placeholder="ဥပမာ - TEST123" autocomplete="off" />
-        <button type="button" class="btn btn-sm" id="loadShopBtn">Load</button>
+  <!-- AUTH VIEW -->
+  <div id="authSection" class="card">
+    <h2>ReplyMM AI Admin</h2>
+    <p style="color:var(--muted); font-size:14px; margin-top:0;">
+      ဆိုင်၏ Access Code ဖြင့် ဝင်ပါ (သို့) ဆိုင်အသစ်ဖွင့်ပါ။
+    </p>
+    <label>Access Code (လျှို့ဝှက်ကုဒ်)</label>
+    <input id="loginCode" placeholder="ဥပမာ - gotcha2026" />
+    <button class="btn-primary" style="margin-top:12px;" onclick="loginShop()">ဆိုင်ထဲသို့ ဝင်မည်</button>
+
+    <hr style="border:0; border-top:1px solid var(--border); margin:18px 0;" />
+
+    <h3>ဆိုင်အသစ် ဖွင့်မည် (7-Day Free Trial)</h3>
+    <label>ဆိုင်အမည် (Shop Name)</label>
+    <input id="newShopName" placeholder="ဥပမာ - GOTCHA Streetwear" />
+    <label>Access Code အသစ် သတ်မှတ်ပါ</label>
+    <input id="newShopCode" placeholder="ဥပမာ - gotcha88" />
+    <button class="btn-secondary" style="width:100%; margin-top:12px;" onclick="createShop()">ဆိုင်အသစ် ဖန်တီးမည်</button>
+    <p id="authMsg" style="color:#f87171; font-size:13px; margin-top:10px;"></p>
+  </div>
+
+  <!-- DASHBOARD VIEW -->
+  <div id="dashSection" class="hidden">
+    <div class="card between">
+      <div>
+        <h2 id="shopTitle" style="margin-bottom:4px;">My Shop</h2>
+        <span class="pill" id="trialBadge">Active</span>
       </div>
-
-      <div class="onboard-box" id="onboardBox">
-        <div style="font-size:0.85rem;font-weight:700;color:#93c5fd;">
-          🚀 ဆိုင်အသစ် ဖွင့်လှစ်ရန် (7-Day Free Trial)
-        </div>
-        <input type="text" id="newShopName" placeholder="ဆိုင်အမည် (ဥပမာ - GOTCHA Streetwear)" />
-        <input type="text" id="newCustomCode" placeholder="Access Code စိတ်ကြိုက်ပေးရန် (မထည့်လည်း အလိုလိုထုတ်ပေးပါမည်)" />
-        <select id="newShopTone">
-          <option value="polite_friendly">ယဉ်ကျေးဖော်ရွေသော ပုံစံ (Polite & Friendly)</option>
-          <option value="genz_casual">Gen-Z / လူငယ်ဆန်ဆန် ပေါ့ပေါ့ပါးပါး (Casual)</option>
-          <option value="formal_business">လုပ်ငန်းသုံး တည်ငြိမ်သော ပုံစံ (Formal)</option>
-        </select>
-        <button type="button" class="btn btn-sm" id="createShopBtn" style="width:100%;background:#16a34a;">
-          ✨ ဆိုင်အသစ် ဖန်တီးမည် (Start Free Trial)
-        </button>
-      </div>
-
-      <div id="trialInfoBadge"></div>
-      <div class="status-msg" id="loadStatus"></div>
+      <button class="btn-secondary btn-sm" onclick="logoutShop()">ထွက်မည်</button>
     </div>
 
-    <!-- 2. Product Catalog -->
-    <div class="card" id="catalogCard" style="display: none;">
-      <label>
-        <span>၂။ ပစ္စည်းစာရင်း (Product Catalog)</span>
-        <span class="hint" id="prodCount">0 items</span>
-      </label>
+    <!-- 1. PRODUCT CATALOG -->
+    <div class="card">
+      <h3>၁။ ပစ္စည်းစာရင်း & လက်ကျန်အရေအတွက်</h3>
+      <button class="btn-primary" style="margin-top:8px;" onclick="openProductForm()">+ ပစ္စည်းအသစ် ထည့်မည် (Add Product)</button>
 
-      <div class="prod-form">
-        <div class="row">
-          <input type="text" id="prodName" placeholder="ပစ္စည်းအမည် (ဥပမာ - Boxy Graphic Tee)" />
-          <input type="number" id="prodPrice" placeholder="ဈေး (25000)" style="max-width: 130px;" />
-        </div>
-        <input type="text" id="prodVariants" placeholder="Size / Color (ဥပမာ - M, L, XL / Black, White)" />
+      <!-- ADD / EDIT PRODUCT FORM -->
+      <div id="productFormBox" class="hidden" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+        <h3 id="formModeTitle" style="font-size:16px; color:#60a5fa;">ပစ္စည်းအသစ် ထည့်ရန်</h3>
+        <input type="hidden" id="editProductId" />
 
-        <div class="prod-photo-row">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <img id="prodThumb" class="prod-thumb" alt="Product sample" />
-            <label for="prodPhotoInput" class="btn-ghost" style="margin:0;padding:7px 11px;color:#f8fafc;border-color:#475569;">
-              📷 ပစ္စည်းပုံရွေးရန်
-            </label>
-            <input type="file" id="prodPhotoInput" accept="image/*" style="display:none;" />
+        <label>ပစ္စည်းအမည် (Product Name)</label>
+        <input id="prodName" placeholder="ဥပမာ - Boxy Tee" />
+
+        <div class="grid-2">
+          <div>
+            <label>ဈေးနှုန်း (Price)</label>
+            <input id="prodPrice" placeholder="ဥပမာ - 48,000 Ks" />
           </div>
-          <button type="button" class="btn-ai-fill" id="autoDescribeBtn">✨ ပုံမှ အလိုလိုဖော်ပြရန်</button>
+          <div>
+            <label>လက်ကျန်အရေအတွက် (Qty)</label>
+            <input id="prodQty" type="number" min="0" value="10" placeholder="10" />
+          </div>
         </div>
 
-        <textarea id="prodVisual" rows="2" placeholder="ပုံစံအသေးစိတ် (ပုံရွေးပြီး အပေါ်ကခလုတ်ကိုနှိပ်လျှင် အလိုလိုထည့်ပေးပါမည်)"></textarea>
-        <button type="button" class="btn btn-sm" id="addProdBtn" style="width:100%;">+ ပစ္စည်းအသစ် ထည့်မည် (Add Product)</button>
+        <label>Size / အရောင် (Variants)</label>
+        <input id="prodVariants" placeholder="ဥပမာ - Free Size / Black, White" />
+
+        <label>ပစ္စည်းပုံစံ (Customer ပုံပို့လျှင် AI မှတ်မိစေရန်)</label>
+        <div class="row" style="margin-bottom:6px;">
+          <input type="file" id="prodImgInput" accept="image/*" style="padding:7px; font-size:13px;" />
+          <button type="button" class="btn-secondary btn-sm" id="autoTagBtn" onclick="autoDescribePhoto()">✨ AI ပုံဖတ်မည်</button>
+        </div>
+        <textarea id="prodVisual" placeholder="ပုံရွေးပြီး AI ပုံဖတ်မည် နှိပ်ပါ (သို့) ကိုယ်တိုင်ရေးပါ..."></textarea>
+
+        <div class="grid-2" style="margin-top:10px;">
+          <button type="button" class="btn-secondary" onclick="closeProductForm()">မလုပ်တော့ပါ</button>
+          <button type="button" class="btn-primary" id="saveProdBtn" onclick="saveProduct()">သိမ်းမည် (Save)</button>
+        </div>
       </div>
 
       <div id="productList"></div>
-      <div class="status-msg" id="prodStatus"></div>
     </div>
 
-    <!-- 3. Shop Delivery/Payment Rules & Tone -->
-    <div class="card" id="shopSettingsCard" style="display: none;">
-      <label for="shopInfo">
-        <span>၃။ Delivery / ငွေလွှဲ & ဆိုင်စည်းကမ်းများ</span>
-        <button type="button" class="btn-ghost" id="templateBtn">+ Template</button>
-      </label>
-      <textarea id="shopInfo" rows="4" placeholder="Delivery ခ၊ COD ရ/မရ၊ KBZPay/Wave နံပါတ်များ ရေးထည့်ပါ..."></textarea>
-
-      <div style="margin-top: 10px;">
-        <label for="toneSelect"><span>AI စကားပြောပုံစံ (Tone)</span></label>
-        <select id="toneSelect">
-          <option value="polite_friendly">ယဉ်ကျေးဖော်ရွေသော ပုံစံ (Polite & Friendly)</option>
-          <option value="genz_casual">Gen-Z / လူငယ်ဆန်ဆန် ပေါ့ပေါ့ပါးပါး (Casual)</option>
-          <option value="formal_business">လုပ်ငန်းသုံး တည်ငြိမ်သော ပုံစံ (Formal)</option>
-        </select>
-      </div>
-
-      <button type="button" class="btn btn-save" id="saveShopBtn">💾 ဆိုင်အချက်အလက် သိမ်းမည် (Save)</button>
-      <div class="status-msg" id="saveStatus"></div>
-    </div>
-
-    <!-- 4. Customer Message / Photo Tester -->
+    <!-- 2. DELIVERY & TONE SETTINGS -->
     <div class="card">
-      <label for="customerMessage">
-        <span>၄။ Customer မေးလာသော စာ / ပုံ</span>
-        <button type="button" class="btn-ghost" id="clearBtn">Clear</button>
-      </label>
-      <textarea id="customerMessage" rows="3" placeholder="Customer ပို့လာတဲ့ စာကို ဒီမှာ Paste လုပ်ပါ..."></textarea>
+      <h3>၂။ Delivery / ငွေလွှဲ & စကားပြောပုံစံ</h3>
+      <label>Admin စကားပြော Style</label>
+      <select id="shopTone">
+        <option value="friendly">ဖော်ဖော်ရွေရွေ (Friendly Myanmar Admin)</option>
+        <option value="polite">ယဉ်ယဉ်ကျေးကျေး (Polite & Formal)</option>
+        <option value="short">တိုတိုတုတ်တုတ် (Short & Fast)</option>
+      </select>
 
-      <div class="photo-bar">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <img id="photoPreview" class="photo-preview" alt="Product preview" />
-          <label for="photoInput" class="btn-ghost" style="margin:0;padding:8px 12px;color:#f8fafc;border-color:#475569;">
-            📷 ပုံထည့်ရန် (Photo)
-          </label>
-          <input type="file" id="photoInput" accept="image/*" style="display:none;" />
-        </div>
-        <button type="button" class="btn-ghost" id="removePhotoBtn" style="display:none;">✕ ဖြုတ်မည်</button>
-      </div>
+      <label>Delivery ခ & ဆိုင်စည်းကမ်းများ</label>
+      <textarea id="shopRules"></textarea>
 
-      <div style="margin-top: 12px;">
-        <button type="button" class="btn" id="generateBtn">✨ Reply ပြန်စာရေးမည်</button>
-      </div>
-      <div class="status-msg status-err" id="errorBox"></div>
+      <button class="btn-secondary" style="width:100%; margin-top:10px;" onclick="saveShopSettings()">ဆိုင်စည်းကမ်း သိမ်းမည်</button>
+      <p id="settingsMsg" style="color:#4ade80; font-size:13px; margin:6px 0 0;"></p>
     </div>
 
-    <!-- 5. AI Reply Output -->
-    <div class="card" id="resultCard" style="display: none;">
-      <label><span id="resultTitle">AI ရေးပေးသော ပြန်စာ (Ready to Send)</span></label>
-      <div class="reply-box" id="replyOutput"></div>
-      <button type="button" class="btn btn-copy" id="copyBtn">📋 စာသား Copy ကူးမည်</button>
+    <!-- 3. LIVE TEST CHAT -->
+    <div class="card">
+      <h3>၃။ AI အဖြေ စမ်းသပ်ရန် (Live Test)</h3>
+      <p style="font-size:13px; color:var(--muted); margin-top:0;">
+        Customer ပုံပို့ပြီး မေးသလို စမ်းကြည့်ပါ။ (အမည်၊ ဖုန်း၊ လိပ်စာ ပေးပြီး မှာကြည့်ပါက Stock အလိုအလျောက် လျော့သွားပါမည်)
+      </p>
+      <label>Customer ပို့သော ပုံ (Optional)</label>
+      <input type="file" id="testImgInput" accept="image/*" style="padding:7px; font-size:13px;" />
+
+      <label>Customer စာသား</label>
+      <input id="testMsgInput" placeholder="ဥပမာ - ဒါလေး ဘယ်လောက်လဲ ရှိသေးလား?" />
+
+      <button class="btn-primary" style="margin-top:10px;" id="testSendBtn" onclick="testReply()">AI အဖြေထုတ်မည်</button>
+
+      <div id="replyResultBox" class="hidden">
+        <div class="reply-box" id="replyText"></div>
+        <button class="btn-secondary btn-sm" style="margin-top:8px;" onclick="copyReply()">စာသား Copy ကူးမည်</button>
+      </div>
     </div>
   </div>
 
   <script>
-    const accessCodeEl = document.getElementById('accessCode');
-    const loadShopBtn = document.getElementById('loadShopBtn');
-    const loadStatus = document.getElementById('loadStatus');
-    const toggleOnboardBtn = document.getElementById('toggleOnboardBtn');
-    const onboardBox = document.getElementById('onboardBox');
-    const newShopNameEl = document.getElementById('newShopName');
-    const newCustomCodeEl = document.getElementById('newCustomCode');
-    const newShopToneEl = document.getElementById('newShopTone');
-    const createShopBtn = document.getElementById('createShopBtn');
-    const trialInfoBadge = document.getElementById('trialInfoBadge');
-    const shopTitleBadge = document.getElementById('shopTitleBadge');
-    const catalogCard = document.getElementById('catalogCard');
-    const prodCount = document.getElementById('prodCount');
-    const prodNameEl = document.getElementById('prodName');
-    const prodPriceEl = document.getElementById('prodPrice');
-    const prodVariantsEl = document.getElementById('prodVariants');
-    const prodPhotoInput = document.getElementById('prodPhotoInput');
-    const prodThumb = document.getElementById('prodThumb');
-    const autoDescribeBtn = document.getElementById('autoDescribeBtn');
-    const prodVisualEl = document.getElementById('prodVisual');
-    const addProdBtn = document.getElementById('addProdBtn');
-    const productListEl = document.getElementById('productList');
-    const prodStatus = document.getElementById('prodStatus');
-    const shopSettingsCard = document.getElementById('shopSettingsCard');
-    const shopInfoEl = document.getElementById('shopInfo');
-    const toneSelectEl = document.getElementById('toneSelect');
-    const templateBtn = document.getElementById('templateBtn');
-    const saveShopBtn = document.getElementById('saveShopBtn');
-    const saveStatus = document.getElementById('saveStatus');
-    const customerMsgEl = document.getElementById('customerMessage');
-    const photoInput = document.getElementById('photoInput');
-    const photoPreview = document.getElementById('photoPreview');
-    const removePhotoBtn = document.getElementById('removePhotoBtn');
-    const generateBtn = document.getElementById('generateBtn');
-    const clearBtn = document.getElementById('clearBtn');
-    const resultCard = document.getElementById('resultCard');
-    const resultTitle = document.getElementById('resultTitle');
-    const replyOutput = document.getElementById('replyOutput');
-    const copyBtn = document.getElementById('copyBtn');
-    const errorBox = document.getElementById('errorBox');
-
-    let selectedImageBase64 = null;
-    let selectedImageMimeType = null;
-    let prodImageBase64 = null;
-    let prodImageMimeType = null;
+    let currentShop = null;
     let currentProducts = [];
 
-    toggleOnboardBtn.addEventListener('click', () => {
-      const isHidden = onboardBox.style.display === 'none' || !onboardBox.style.display;
-      onboardBox.style.display = isHidden ? 'grid' : 'none';
-      toggleOnboardBtn.textContent = isHidden ? '✕ ပိတ်မည်' : '+ ဆိုင်အသစ်ဖွင့်မည်';
-      loadStatus.style.display = 'none';
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedCode = localStorage.getItem('replymm_code');
+      if (savedCode) {
+        document.getElementById('loginCode').value = savedCode;
+        loginShop();
+      }
     });
 
-    createShopBtn.addEventListener('click', async () => {
-      const shop_name = newShopNameEl.value.trim();
-      const custom_code = newCustomCodeEl.value.trim();
-      const tone = newShopToneEl.value;
+    async function apiShop(payload) {
+      const res = await fetch('/api/shop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
 
-      loadStatus.style.display = 'none';
-      if (!shop_name) {
-        showStatus(loadStatus, 'ဆိုင်အမည် (Shop Name) အရင်ဖြည့်ပေးပါ။', false);
+    async function loginShop() {
+      const code = document.getElementById('loginCode').value.trim();
+      const msg = document.getElementById('authMsg');
+      msg.textContent = '';
+      if (!code) return (msg.textContent = 'Access Code ထည့်ပါ။');
+
+      try {
+        const data = await apiShop({ action: 'get_shop', access_code: code });
+        localStorage.setItem('replymm_code', code);
+        renderDashboard(data.shop, data.products);
+      } catch (e) {
+        msg.textContent = e.message;
+      }
+    }
+
+    async function createShop() {
+      const shop_name = document.getElementById('newShopName').value.trim();
+      const access_code = document.getElementById('newShopCode').value.trim();
+      const msg = document.getElementById('authMsg');
+      msg.textContent = '';
+
+      if (!shop_name || !access_code) {
+        return (msg.textContent = 'ဆိုင်အမည်နှင့် Access Code နှစ်ခုလုံး ဖြည့်ပါ။');
+      }
+
+      try {
+        const data = await apiShop({ action: 'create_shop', shop_name, access_code });
+        localStorage.setItem('replymm_code', access_code);
+        renderDashboard(data.shop, data.products);
+      } catch (e) {
+        msg.textContent = e.message;
+      }
+    }
+
+    function logoutShop() {
+      localStorage.removeItem('replymm_code');
+      currentShop = null;
+      currentProducts = [];
+      document.getElementById('dashSection').classList.add('hidden');
+      document.getElementById('authSection').classList.remove('hidden');
+    }
+
+    function renderDashboard(shop, products) {
+      currentShop = shop;
+      currentProducts = products || [];
+
+      document.getElementById('authSection').classList.add('hidden');
+      document.getElementById('dashSection').classList.remove('hidden');
+      document.getElementById('shopTitle').textContent = shop.shop_name;
+
+      if (shop.expires_at) {
+        const daysLeft = Math.max(0, Math.ceil((new Date(shop.expires_at) - new Date()) / (1000 * 60 * 60 * 24)));
+        document.getElementById('trialBadge').textContent = `Trial: ${daysLeft} days left`;
+      }
+
+      document.getElementById('shopTone').value = shop.tone || 'friendly';
+      document.getElementById('shopRules').value = shop.delivery_rules || '';
+      renderProducts();
+    }
+
+    function renderProducts() {
+      const list = document.getElementById('productList');
+      if (!currentProducts.length) {
+        list.innerHTML = `<p style="color:var(--muted); font-size:14px; margin-top:12px;">ပစ္စည်း မထည့်ရသေးပါ။ အပေါ်က ခလုတ်ကို နှိပ်ပြီး ထည့်ပါ။</p>`;
         return;
       }
 
-      createShopBtn.disabled = true;
-      createShopBtn.textContent = '⏳ ဆိုင်ဖွင့်နေပါသည်...';
+      list.innerHTML = currentProducts.map(p => {
+        const qty = typeof p.stock_qty === 'number' ? p.stock_qty : (p.in_stock ? 10 : 0);
+        const available = p.in_stock && qty > 0;
+        const badgeClass = available ? 'btn-green' : 'btn-red-badge';
+        const badgeLabel = available ? `In Stock (${qty})` : `Sold Out (0)`;
+
+        return `
+          <div class="product-item">
+            <div class="between">
+              <div style="flex:1;">
+                <div class="prod-title">${escapeHtml(p.name)} · ${escapeHtml(p.price)}</div>
+                ${p.variants ? `<div class="prod-sub">${escapeHtml(p.variants)}</div>` : ''}
+                ${p.visual_details ? `<div class="prod-desc">👁️ ${escapeHtml(p.visual_details)}</div>` : ''}
+              </div>
+              <div class="actions-col">
+                <button class="btn-sm ${badgeClass}" onclick="toggleStock('${p.id}', ${!available}, ${qty})">${badgeLabel}</button>
+                <button class="btn-sm btn-edit" onclick="openEditProduct('${p.id}')">Edit</button>
+                <button class="btn-sm btn-del" onclick="deleteProduct('${p.id}')">Delete</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openProductForm() {
+      document.getElementById('editProductId').value = '';
+      document.getElementById('formModeTitle').textContent = 'ပစ္စည်းအသစ် ထည့်ရန်';
+      document.getElementById('prodName').value = '';
+      document.getElementById('prodPrice').value = '';
+      document.getElementById('prodQty').value = '10';
+      document.getElementById('prodVariants').value = '';
+      document.getElementById('prodVisual').value = '';
+      document.getElementById('prodImgInput').value = '';
+      document.getElementById('productFormBox').classList.remove('hidden');
+    }
+
+    function openEditProduct(id) {
+      const prod = currentProducts.find(item => item.id === id);
+      if (!prod) return;
+
+      document.getElementById('editProductId').value = prod.id;
+      document.getElementById('formModeTitle').textContent = 'ပစ္စည်းအချက်အလက် ပြင်ဆင်ရန် (Edit)';
+      document.getElementById('prodName').value = prod.name || '';
+      document.getElementById('prodPrice').value = prod.price || '';
+      document.getElementById('prodQty').value = typeof prod.stock_qty === 'number' ? prod.stock_qty : 10;
+      document.getElementById('prodVariants').value = prod.variants || '';
+      document.getElementById('prodVisual').value = prod.visual_details || '';
+      document.getElementById('prodImgInput').value = '';
+      document.getElementById('productFormBox').classList.remove('hidden');
+      document.getElementById('productFormBox').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function closeProductForm() {
+      document.getElementById('productFormBox').classList.add('hidden');
+    }
+
+    async function saveProduct() {
+      const editId = document.getElementById('editProductId').value;
+      const name = document.getElementById('prodName').value.trim();
+      const price = document.getElementById('prodPrice').value.trim();
+      const stock_qty = parseInt(document.getElementById('prodQty').value, 10) || 0;
+      const variants = document.getElementById('prodVariants').value.trim();
+      const visual_details = document.getElementById('prodVisual').value.trim();
+
+      if (!name || !price) return alert('ပစ္စည်းအမည်နှင့် ဈေးနှုန်း ထည့်ပါ။');
+
+      const btn = document.getElementById('saveProdBtn');
+      btn.disabled = true;
+      btn.textContent = 'သိမ်းနေသည်...';
 
       try {
-        const res = await fetch('/api/shop', {
+        if (editId) {
+          const data = await apiShop({
+            action: 'update_product',
+            product_id: editId,
+            name,
+            price,
+            stock_qty,
+            variants,
+            visual_details
+          });
+          currentProducts = currentProducts.map(p => (p.id === editId ? data.product : p));
+        } else {
+          const data = await apiShop({
+            action: 'add_product',
+            shop_id: currentShop.id,
+            name,
+            price,
+            stock_qty,
+            variants,
+            visual_details
+          });
+          currentProducts.unshift(data.product);
+        }
+
+        renderProducts();
+        closeProductForm();
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'သိမ်းမည် (Save)';
+      }
+    }
+
+    async function toggleStock(product_id, in_stock, current_qty) {
+      try {
+        const data = await apiShop({
+          action: 'toggle_stock',
+          product_id,
+          in_stock,
+          current_qty
+        });
+        currentProducts = currentProducts.map(p => (p.id === product_id ? data.product : p));
+        renderProducts();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function deleteProduct(product_id) {
+      if (!confirm('ဒီပစ္စည်းကို ဖျက်မှာ သေချာပါသလား?')) return;
+      try {
+        await apiShop({ action: 'delete_product', product_id });
+        currentProducts = currentProducts.filter(p => p.id !== product_id);
+        renderProducts();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function autoDescribePhoto() {
+      const fileInput = document.getElementById('prodImgInput');
+      if (!fileInput.files || !fileInput.files[0]) {
+        return alert('ပစ္စည်းပုံ အရင်ရွေးပါ။');
+      }
+
+      const btn = document.getElementById('autoTagBtn');
+      btn.disabled = true;
+      btn.textContent = 'ဖတ်နေသည်...';
+
+      try {
+        const { base64, mimeType } = await compressImage(fileInput.files[0]);
+        const data = await apiShop({
+          action: 'describe_image',
+          image_base64: base64,
+          mime_type: mimeType
+        });
+        document.getElementById('prodVisual').value = data.description;
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ AI ပုံဖတ်မည်';
+      }
+    }
+
+    async function saveShopSettings() {
+      const tone = document.getElementById('shopTone').value;
+      const delivery_rules = document.getElementById('shopRules').value;
+      const msg = document.getElementById('settingsMsg');
+      msg.textContent = '';
+
+      try {
+        const data = await apiShop({
+          action: 'update_shop',
+          shop_id: currentShop.id,
+          shop_name: currentShop.shop_name,
+          tone,
+          delivery_rules
+        });
+        currentShop = data.shop;
+        msg.textContent = '✓ သိမ်းပြီးပါပြီ။';
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function testReply() {
+      const customer_message = document.getElementById('testMsgInput').value.trim();
+      const imgFile = document.getElementById('testImgInput').files[0];
+
+      if (!customer_message && !imgFile) {
+        return alert('စာသား (သို့) ပုံ တစ်ခုခု ထည့်ပါ။');
+      }
+
+      const btn = document.getElementById('testSendBtn');
+      btn.disabled = true;
+      btn.textContent = 'AI စဉ်းစားနေသည်...';
+
+      try {
+        let image_base64 = null;
+        let mime_type = null;
+        if (imgFile) {
+          const compressed = await compressImage(imgFile);
+          image_base64 = compressed.base64;
+          mime_type = compressed.mimeType;
+        }
+
+        const res = await fetch('/api/reply', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            action: 'create_shop',
-            shop_name,
-            custom_code,
-            tone
+            shop_id: currentShop.id,
+            customer_message,
+            image_base64,
+            mime_type
           })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Failed to create shop');
+        if (!res.ok) throw new Error(data.error || 'Error');
 
-        accessCodeEl.value = data.access_code;
-        localStorage.setItem('replymm_access_code', data.access_code);
-        newShopNameEl.value = '';
-        newCustomCodeEl.value = '';
-        onboardBox.style.display = 'none';
-        toggleOnboardBtn.textContent = '+ ဆိုင်အသစ်ဖွင့်မည်';
+        document.getElementById('replyText').textContent = data.reply;
+        document.getElementById('replyResultBox').classList.remove('hidden');
 
-        await loadShopData();
-        showStatus(
-          loadStatus,
-          `🎉 "${data.shop_name}" ဆိုင်ဖွင့်ပြီးပါပြီ! သင့် Access Code မှာ [ ${data.access_code} ] ဖြစ်ပါသည် (သိမ်းထားပေးပါ)။`,
-          true
-        );
-      } catch (err) {
-        showStatus(loadStatus, 'Error: ' + err.message, false);
+        // Refresh product quantities if an order reduced stock
+        if (data.stockUpdated) {
+          const refreshed = await apiShop({
+            action: 'get_shop',
+            access_code: currentShop.access_code
+          });
+          currentProducts = refreshed.products || [];
+          renderProducts();
+        }
+      } catch (e) {
+        alert(e.message);
       } finally {
-        createShopBtn.disabled = false;
-        createShopBtn.textContent = '✨ ဆိုင်အသစ် ဖန်တီးမည် (Start Free Trial)';
+        btn.disabled = false;
+        btn.textContent = 'AI အဖြေထုတ်မည်';
       }
-    });
-
-    function resizeFileToJpeg(file, maxDim, quality, callback) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          let { width, height } = img;
-          if (width > maxDim || height > maxDim) {
-            if (width > height) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
-            } else {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
-            }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
-          const dataUrl = canvas.toDataURL('image/jpeg', quality);
-          callback(dataUrl, dataUrl.split(',')[1], 'image/jpeg');
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
     }
 
-    function showStatus(el, msg, isOk) {
-      el.textContent = msg;
-      el.className = 'status-msg ' + (isOk ? 'status-ok' : 'status-err');
-      el.style.display = 'block';
+    function copyReply() {
+      const text = document.getElementById('replyText').textContent;
+      navigator.clipboard.writeText(text);
+      alert('Copy ကူးပြီးပါပြီ!');
+    }
+
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const maxDim = 900;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+            resolve({ base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' });
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
     }
 
     function escapeHtml(str) {
       return String(str || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
-
-    function renderProducts() {
-      prodCount.textContent = `${currentProducts.length} items`;
-      if (!currentProducts.length) {
-        productListEl.innerHTML = '<div class="hint" style="padding:4px 0;">ပစ္စည်း မထည့်ရသေးပါ။ အပေါ်ကနေ ထည့်လိုက်ပါ။</div>';
-        return;
-      }
-
-      productListEl.innerHTML = currentProducts
-        .map((p) => {
-          const priceStr = p.price_mmk != null ? `${Number(p.price_mmk).toLocaleString()} Ks` : '';
-          const stockClass = p.in_stock ? 'pill-in' : 'pill-out';
-          const stockText = p.in_stock ? 'In Stock' : 'Out of Stock';
-          return `
-            <div class="prod-item">
-              <div style="flex:1;min-width:0;">
-                <div style="font-weight:700;font-size:0.92rem;">${escapeHtml(p.name)} ${priceStr ? '· ' + escapeHtml(priceStr) : ''}</div>
-                ${p.variants ? `<div class="prod-meta">${escapeHtml(p.variants)}</div>` : ''}
-                <div class="prod-meta">👁 ${escapeHtml(p.visual_details)}</div>
-              </div>
-              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
-                <button type="button" class="pill ${stockClass}" onclick="toggleProductStock('${p.id}', ${!p.in_stock})">${stockText}</button>
-                <button type="button" class="btn-ghost" style="padding:2px 7px;font-size:0.7rem;" onclick="deleteProduct('${p.id}')">Delete</button>
-              </div>
-            </div>
-          `;
-        })
-        .join('');
-    }
-
-    window.toggleProductStock = async function (productId, nextStock) {
-      const code = accessCodeEl.value.trim();
-      try {
-        const res = await fetch('/api/shop', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            access_code: code,
-            action: 'toggle_stock',
-            product_id: productId,
-            in_stock: nextStock
-          })
-        });
-        if (!res.ok) throw new Error('Failed to update stock');
-        currentProducts = currentProducts.map((p) => (p.id === productId ? { ...p, in_stock: nextStock } : p));
-        renderProducts();
-      } catch (err) {
-        showStatus(prodStatus, 'Error: ' + err.message, false);
-      }
-    };
-
-    window.deleteProduct = async function (productId) {
-      const code = accessCodeEl.value.trim();
-      try {
-        const res = await fetch('/api/shop', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            access_code: code,
-            action: 'delete_product',
-            product_id: productId
-          })
-        });
-        if (!res.ok) throw new Error('Failed to delete product');
-        currentProducts = currentProducts.filter((p) => p.id !== productId);
-        renderProducts();
-      } catch (err) {
-        showStatus(prodStatus, 'Error: ' + err.message, false);
-      }
-    };
-
-    function clearProductDraftPhoto() {
-      prodImageBase64 = null;
-      prodImageMimeType = null;
-      prodPhotoInput.value = '';
-      prodThumb.src = '';
-      prodThumb.style.display = 'none';
-    }
-
-    prodPhotoInput.addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      resizeFileToJpeg(file, 1024, 0.8, (dataUrl, base64, mime) => {
-        prodImageBase64 = base64;
-        prodImageMimeType = mime;
-        prodThumb.src = dataUrl;
-        prodThumb.style.display = 'block';
-        prodStatus.style.display = 'none';
-      });
-    });
-
-    autoDescribeBtn.addEventListener('click', async () => {
-      const code = accessCodeEl.value.trim();
-      prodStatus.style.display = 'none';
-
-      if (!code) {
-        showStatus(prodStatus, 'Shop Access Code အရင်ထည့်ပေးပါ။', false);
-        return;
-      }
-      if (!prodImageBase64) {
-        showStatus(prodStatus, 'အရင်ဆုံး "📷 ပစ္စည်းပုံရွေးရန်" နှိပ်ပြီး ပုံတစ်ပုံ ရွေးပေးပါ။', false);
-        return;
-      }
-
-      autoDescribeBtn.disabled = true;
-      autoDescribeBtn.textContent = '⏳ ဖော်ပြနေသည်...';
-
-      try {
-        const res = await fetch('/api/shop', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            access_code: code,
-            action: 'describe_product_photo',
-            imageBase64: prodImageBase64,
-            imageMimeType: prodImageMimeType
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Auto-describe failed');
-
-        prodVisualEl.value = data.visual_details || '';
-        showStatus(prodStatus, '✨ ပုံကို ကြည့်ပြီး ပုံစံအသေးစိတ် ထည့်ပေးပြီးပါပြီ (လိုအပ်သလို ပြင်နိုင်ပါသည်)။', true);
-      } catch (err) {
-        showStatus(prodStatus, 'Error: ' + err.message, false);
-      } finally {
-        autoDescribeBtn.disabled = false;
-        autoDescribeBtn.textContent = '✨ ပုံမှ အလိုလိုဖော်ပြရန်';
-      }
-    });
-
-    addProdBtn.addEventListener('click', async () => {
-      const code = accessCodeEl.value.trim();
-      const name = prodNameEl.value.trim();
-      const price_mmk = prodPriceEl.value.trim();
-      const variants = prodVariantsEl.value.trim();
-      const visual_details = prodVisualEl.value.trim();
-
-      prodStatus.style.display = 'none';
-      if (!name || !visual_details) {
-        showStatus(prodStatus, 'ပစ္စည်းအမည် နှင့် ပုံစံအသေးစိတ် ဖြည့်ပေးပါ။', false);
-        return;
-      }
-
-      addProdBtn.disabled = true;
-      addProdBtn.textContent = '⏳ ထည့်နေပါသည်...';
-
-      try {
-        const res = await fetch('/api/shop', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            access_code: code,
-            action: 'add_product',
-            name,
-            price_mmk,
-            variants,
-            visual_details,
-            in_stock: true
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Failed to add product');
-
-        if (data.product) {
-          currentProducts.unshift(data.product);
-          renderProducts();
-        }
-        prodNameEl.value = '';
-        prodPriceEl.value = '';
-        prodVariantsEl.value = '';
-        prodVisualEl.value = '';
-        clearProductDraftPhoto();
-        showStatus(prodStatus, '✅ ပစ္စည်းအသစ် ထည့်ပြီးပါပြီ!', true);
-      } catch (err) {
-        showStatus(prodStatus, 'Error: ' + err.message, false);
-      } finally {
-        addProdBtn.disabled = false;
-        addProdBtn.textContent = '+ ပစ္စည်းအသစ် ထည့်မည် (Add Product)';
-      }
-    });
-
-    function clearPhoto() {
-      selectedImageBase64 = null;
-      selectedImageMimeType = null;
-      photoInput.value = '';
-      photoPreview.src = '';
-      photoPreview.style.display = 'none';
-      removePhotoBtn.style.display = 'none';
-    }
-
-    photoInput.addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      resizeFileToJpeg(file, 1024, 0.8, (dataUrl, base64, mime) => {
-        selectedImageBase64 = base64;
-        selectedImageMimeType = mime;
-        photoPreview.src = dataUrl;
-        photoPreview.style.display = 'block';
-        removePhotoBtn.style.display = 'inline-block';
-      });
-    });
-
-    removePhotoBtn.addEventListener('click', clearPhoto);
-
-    async function loadShopData() {
-      const code = accessCodeEl.value.trim();
-      if (!code) {
-        showStatus(loadStatus, 'Access Code အရင်ထည့်ပေးပါ။', false);
-        return;
-      }
-
-      localStorage.setItem('replymm_access_code', code);
-      loadShopBtn.disabled = true;
-      loadShopBtn.textContent = '...';
-      loadStatus.style.display = 'none';
-      trialInfoBadge.innerHTML = '';
-
-      try {
-        const res = await fetch(`/api/shop?access_code=${encodeURIComponent(code)}`);
-        const data = await res.json();
-
-        if (!res.ok) {
-          catalogCard.style.display = 'none';
-          shopSettingsCard.style.display = 'none';
-          throw new Error(data.error || 'Shop not found');
-        }
-
-        shopTitleBadge.textContent = data.shop_name;
-        shopInfoEl.value = data.shop_info || '';
-        toneSelectEl.value = data.tone || 'polite_friendly';
-        currentProducts = data.products || [];
-        renderProducts();
-        catalogCard.style.display = 'block';
-        shopSettingsCard.style.display = 'block';
-        saveStatus.style.display = 'none';
-
-        if (data.expires_at) {
-          const expDate = new Date(data.expires_at).toLocaleDateString('en-GB', {
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric'
-          });
-          trialInfoBadge.innerHTML = `<span class="trial-pill">⏳ Active Plan Valid Until: ${escapeHtml(expDate)}</span>`;
-        }
-
-        showStatus(loadStatus, `✅ ${data.shop_name} အချက်အလက်များ ဖွင့်ပြီးပါပြီ။`, true);
-      } catch (err) {
-        showStatus(loadStatus, 'Error: ' + err.message, false);
-      } finally {
-        loadShopBtn.disabled = false;
-        loadShopBtn.textContent = 'Load';
-      }
-    }
-
-    loadShopBtn.addEventListener('click', loadShopData);
-
-    const savedCode = localStorage.getItem('replymm_access_code');
-    if (savedCode) {
-      accessCodeEl.value = savedCode;
-      loadShopData();
-    }
-
-    templateBtn.addEventListener('click', () => {
-      const sample = `• Delivery - ရန်ကုန်မြို့တွင်း 3,000 Ks (COD ရ) / နယ်မြို့ 4,500 Ks (ငွေကြိုလွှဲ)\n• ငွေလွှဲရန် - KBZPay / Wave: 09-XXXXXXXXX`;
-      shopInfoEl.value = shopInfoEl.value.trim()
-        ? shopInfoEl.value.trim() + '\n' + sample
-        : sample;
-    });
-
-    saveShopBtn.addEventListener('click', async () => {
-      const access_code = accessCodeEl.value.trim();
-      const shop_info = shopInfoEl.value;
-      const tone = toneSelectEl.value;
-
-      saveShopBtn.disabled = true;
-      saveShopBtn.textContent = '⏳ သိမ်းနေပါသည်...';
-      saveStatus.style.display = 'none';
-
-      try {
-        const res = await fetch('/api/shop', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ access_code, shop_info, tone })
-        });
-        const data = await res.json();
-
-        if (!res.ok) throw new Error(data.error || 'Failed to save');
-        showStatus(saveStatus, '✅ သိမ်းပြီးပါပြီ!', true);
-      } catch (err) {
-        showStatus(saveStatus, 'Error: ' + err.message, false);
-      } finally {
-        saveShopBtn.disabled = false;
-        saveShopBtn.textContent = '💾 ဆိုင်အချက်အလက် သိမ်းမည် (Save)';
-      }
-    });
-
-    clearBtn.addEventListener('click', () => {
-      customerMsgEl.value = '';
-      clearPhoto();
-      errorBox.style.display = 'none';
-      customerMsgEl.focus();
-    });
-
-    generateBtn.addEventListener('click', async () => {
-      const access_code = accessCodeEl.value.trim();
-      const customerMessage = customerMsgEl.value.trim();
-
-      errorBox.style.display = 'none';
-
-      if (!access_code) {
-        errorBox.textContent = 'Shop Access Code ကို အရင်ထည့်ပေးပါ။';
-        errorBox.style.display = 'block';
-        return;
-      }
-
-      if (!customerMessage && !selectedImageBase64) {
-        errorBox.textContent = 'Customer မေးလာသော စာ သို့မဟုတ် ပုံကို ထည့်ပေးပါ။';
-        errorBox.style.display = 'block';
-        return;
-      }
-
-      generateBtn.disabled = true;
-      generateBtn.textContent = '⏳ ပြန်စာ ရေးနေပါသည်...';
-
-      try {
-        const res = await fetch('/api/reply', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            access_code,
-            customerMessage,
-            imageBase64: selectedImageBase64,
-            imageMimeType: selectedImageMimeType
-          })
-        });
-
-        const data = await res.json();
-
-        if (!res.ok) throw new Error(data.error || 'Error generating reply');
-
-        resultTitle.textContent = data.shop_name
-          ? `${data.shop_name} — AI ပြန်စာ`
-          : 'AI ရေးပေးသော ပြန်စာ (Ready to Send)';
-        replyOutput.textContent = data.reply;
-        resultCard.style.display = 'block';
-        copyBtn.textContent = '📋 စာသား Copy ကူးမည်';
-      } catch (err) {
-        errorBox.textContent = 'Error: ' + err.message;
-        errorBox.style.display = 'block';
-      } finally {
-        generateBtn.disabled = false;
-        generateBtn.textContent = '✨ Reply ပြန်စာရေးမည်';
-      }
-    });
-
-    copyBtn.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(replyOutput.textContent);
-        copyBtn.textContent = '✅ Copy ကူးပြီးပါပြီ!';
-        setTimeout(() => {
-          copyBtn.textContent = '📋 စာသား Copy ကူးမည်';
-        }, 2000);
-      } catch {
-        alert('Copy မရပါက စာသားကို ဖိပြီး Select All -> Copy လုပ်ပေးပါ။');
-      }
-    });
   </script>
 </body>
 </html>
