@@ -1,152 +1,141 @@
+import { createClient } from '@supabase/supabase-js';
+
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SECRET_KEY
+);
+
 export default async function handler(req, res) {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
   try {
-    const { access_code, customerMessage, imageBase64, imageMimeType } = req.body || {};
+    const { shop_id, customer_message, image_base64, mime_type } = req.body || {};
 
-    if (!access_code || !access_code.trim()) {
-      return res.status(400).json({ error: 'Access code is required.' });
+    if (!shop_id) {
+      return res.status(400).json({ error: 'shop_id is required' });
     }
 
-    const cleanMsg = (customerMessage || '').trim();
-    if (!cleanMsg && !imageBase64) {
-      return res.status(400).json({ error: 'Please enter a message or attach a photo.' });
-    }
+    const { data: shop, error: shopErr } = await supabase
+      .from('shops')
+      .select('*')
+      .eq('id', shop_id)
+      .single();
 
-    const supabaseUrl = process.env.SUPABASE_URL;
-    const supabaseKey = process.env.SUPABASE_SECRET_KEY;
-    const apiKey = process.env.GEMINI_API_KEY;
-
-    if (!supabaseUrl || !supabaseKey || !apiKey) {
-      return res.status(500).json({ error: 'Missing server environment variables in Vercel.' });
-    }
-
-    const dbRes = await fetch(
-      `${supabaseUrl}/rest/v1/shops?access_code=eq.${encodeURIComponent(access_code.trim())}&select=id,shop_name,shop_info,tone,expires_at`,
-      {
-        headers: {
-          apikey: supabaseKey,
-          Authorization: `Bearer ${supabaseKey}`
-        }
-      }
-    );
-
-    const shops = await dbRes.json();
-    const shop = Array.isArray(shops) ? shops[0] : null;
-
-    if (!shop) {
-      return res.status(404).json({ error: 'Invalid access code.' });
+    if (shopErr || !shop) {
+      return res.status(404).json({ error: 'Shop not found' });
     }
 
     if (shop.expires_at && new Date(shop.expires_at) < new Date()) {
-      return res.status(403).json({ error: 'Subscription expired. Please renew your plan.' });
+      return res.status(403).json({
+        reply: 'လူကြီးမင်း၏ ၇ ရက် အခမဲ့အသုံးပြုခွင့် သက်တမ်းကုန်ဆုံးသွားပါပြီ။ ဆက်လက်အသုံးပြုရန် Admin ထံ ဆက်သွယ်ပေးပါရှင့်။'
+      });
     }
 
-    let catalogText = 'No structured products added yet.';
-    if (shop.id) {
-      const prodRes = await fetch(
-        `${supabaseUrl}/rest/v1/products?shop_id=eq.${encodeURIComponent(shop.id)}&select=name,price_mmk,variants,visual_details,in_stock`,
-        {
-          headers: {
-            apikey: supabaseKey,
-            Authorization: `Bearer ${supabaseKey}`
-          }
-        }
-      );
-      if (prodRes.ok) {
-        const products = await prodRes.json();
-        if (Array.isArray(products) && products.length > 0) {
-          catalogText = products
-            .map((p, idx) => {
-              const price = p.price_mmk != null ? `${Number(p.price_mmk).toLocaleString()} Ks` : 'Price not set';
-              const stock = p.in_stock ? 'IN STOCK' : 'OUT OF STOCK';
-              const variants = p.variants ? ` | Variants: ${p.variants}` : '';
-              return `${idx + 1}. ${p.name} — ${price} [${stock}]${variants}\n   Visual look: ${p.visual_details}`;
-            })
-            .join('\n');
-        }
-      }
+    const { data: products } = await supabase
+      .from('products')
+      .select('*')
+      .eq('shop_id', shop_id);
+
+    const catalogText = (products && products.length > 0)
+      ? products.map((p) => {
+          const qty = typeof p.stock_qty === 'number' ? p.stock_qty : (p.in_stock ? 10 : 0);
+          const status = (p.in_stock && qty > 0)
+            ? `IN STOCK (${qty} pcs left)`
+            : 'SOLD OUT (0 left - DO NOT ACCEPT ORDERS)';
+          return `- ID: ${p.id} | Name: ${p.name} | Price: ${p.price} | Variants: ${p.variants || 'Standard'} | Visual: ${p.visual_details || 'N/A'} | Status: ${status}`;
+        }).join('\n')
+      : 'No products added yet.';
+
+    const toneInstruction =
+      shop.tone === 'polite'
+        ? 'Speak respectfully and warmly like a helpful Myanmar shop admin using မင်္ဂလာပါ, ရှင့်/ခင်ဗျာ.'
+        : shop.tone === 'short'
+        ? 'Keep replies very short, direct, and fast like a busy online shop admin.'
+        : 'Speak naturally, warmly, and casually like a friendly Myanmar online shop page admin.';
+
+    const systemPrompt = `You are the human page admin for "${shop.shop_name}", an online shop in Myanmar.
+${toneInstruction}
+
+SHOP DELIVERY & PAYMENT RULES:
+${shop.delivery_rules || 'Standard delivery applies.'}
+
+PRODUCT CATALOG:
+${catalogText}
+
+STRICT INVENTORY & ORDER RULES:
+1. Respond in natural, fluent Burmese (Unicode). Never cut off sentences.
+2. If the customer sends a photo, match it carefully against the Visual descriptions in the PRODUCT CATALOG and reply with its exact name, price, variants, and remaining stock.
+3. If an item is SOLD OUT (0 left), politely apologize and tell the customer it is currently sold out—NEVER accept an order for a sold-out item.
+4. If the customer asks to buy more pieces than the remaining stock count, tell them only X pieces are left and ask if they want those.
+5. When a customer clearly confirms an order (provides their Name, Phone number, and Delivery Address for an IN STOCK item), confirm their order warmly AND on the very last line of your response output this exact hidden tag:
+[ORDER_CONFIRMED:{"product_id":"EXACT_ID_FROM_CATALOG","qty":1}]
+(Replace EXACT_ID_FROM_CATALOG with the product's UUID and qty with the integer quantity ordered. Only output this tag when the customer actually gave their name/phone/address to place the order—not when they are just asking prices.)`;
+
+    const userParts = [];
+    if (customer_message && customer_message.trim()) {
+      userParts.push({ text: customer_message.trim() });
+    } else {
+      userParts.push({ text: 'Customer sent this photo. Identify the product and reply with price and stock.' });
     }
 
-    const toneGuide = {
-      genz_casual:
-        'Speak like a real, friendly Yangon online shop page admin chatting naturally in spoken Burmese ("ဟိုင်ရှင့်", "နော်", "ဗျာ", "လေ"). Keep sentences complete and natural.',
-      polite_friendly:
-        'Speak like a warm, helpful Myanmar online shop page admin in natural, polite spoken Burmese with complete sentences.',
-      formal_business:
-        'Speak clearly and politely in natural Burmese or English like a real business page admin.'
-    }[shop.tone] || 'Speak like a warm, natural Myanmar online shop page admin with complete sentences.';
-
-    const systemPrompt = `You are a real human page admin for "${shop.shop_name}".
-${toneGuide}
-
-RULES:
-1. Write ONLY in valid, natural Burmese (Myanmar Unicode) or English matching the customer. Never output mangled Burmese characters, weird symbols, or other languages.
-2. Always finish every sentence completely.
-3. Check BOTH the PRODUCT CATALOG and SHOP NOTES below before answering.
-4. When a customer sends a product photo:
-   - Describe what you see using simple, natural Burmese words (for example: အနီရောင် ပလတ်စတစ် ကုလားထိုင်) and check against the PRODUCT CATALOG and SHOP NOTES.
-   - If a matching item is in stock, say so naturally and share only real details from the catalog/notes.
-   - If that item is not in stock or not listed, say so naturally like a real admin, and if it is not in the catalog, end with a short note like "[ဆိုင်ရှင် အတည်ပြုရန်: ပုံထဲက ပစ္စည်းမျိုး တင်ရောင်းဖို့ ရှိ/မရှိ]".
-5. Never invent prices, sizes, colors, stock status, or delivery info not in the PRODUCT CATALOG or SHOP NOTES.`;
-
-    const parts = [
-      {
-        text: `PRODUCT CATALOG:\n${catalogText}\n\nSHOP NOTES:\n${shop.shop_info || 'None'}\n\nCUSTOMER MESSAGE:\n${cleanMsg || '(Customer sent a photo asking if you have this product)'}`
-      }
-    ];
-
-    if (imageBase64) {
-      parts.push({
-        inlineData: {
-          mimeType: imageMimeType || 'image/jpeg',
-          data: imageBase64
+    if (image_base64) {
+      userParts.push({
+        inline_data: {
+          mime_type: mime_type || 'image/jpeg',
+          data: image_base64
         }
       });
     }
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
+    const geminiRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${process.env.GEMINI_API_KEY}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemPrompt }]
-          },
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: userParts }],
           generationConfig: {
             maxOutputTokens: 1024,
-            temperature: 0.65
-          },
-          contents: [
-            {
-              role: 'user',
-              parts
-            }
-          ]
+            temperature: 0.4
+          }
         })
       }
     );
 
-    const data = await response.json();
+    const geminiData = await geminiRes.json();
+    let rawReply =
+      geminiData?.candidates?.[0]?.content?.parts?.[0]?.text ||
+      'တောင်းပန်ပါတယ်ရှင့်၊ ခဏနေမှ ထပ်မံမေးမြန်းပေးပါနော်။';
 
-    if (!response.ok) {
-      return res.status(response.status).json({
-        error: data?.error?.message || 'Gemini API request failed.'
-      });
+    let stockUpdated = false;
+
+    // Check if AI confirmed an order and deduct stock automatically
+    const orderMatch = rawReply.match(/\[ORDER_CONFIRMED:(\{.*?\})\]/);
+    if (orderMatch) {
+      try {
+        const orderInfo = JSON.parse(orderMatch[1]);
+        if (orderInfo.product_id && orderInfo.qty > 0) {
+          await supabase.rpc('deduct_product_stock', {
+            p_id: orderInfo.product_id,
+            qty: parseInt(orderInfo.qty, 10) || 1
+          });
+          stockUpdated = true;
+        }
+      } catch (e) {
+        console.error('Order tag parse error:', e);
+      }
+      // Remove the hidden tag so customers never see it
+      rawReply = rawReply.replace(/\[ORDER_CONFIRMED:\{.*?\}\]/g, '').trim();
     }
 
-    const replyText =
-      data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-      'No reply generated. Please try again.';
-
-    return res.status(200).json({
-      shop_name: shop.shop_name,
-      reply: replyText.trim()
-    });
+    return res.status(200).json({ reply: rawReply, stockUpdated });
   } catch (err) {
-    return res.status(500).json({ error: err.message || 'Server error.' });
+    console.error('reply.js error:', err);
+    return res.status(500).json({ error: err.message || 'Server error' });
   }
 }
