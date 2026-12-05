@@ -15,7 +15,6 @@
       --blue-hover: #1d4ed8;
       --green: #16a34a;
       --red: #dc2626;
-      --amber: #d97706;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body {
@@ -61,11 +60,28 @@
       display: inline-block; font-size: 12px; padding: 3px 9px;
       border-radius: 999px; background: #1e293b; color: #93c5fd;
     }
-    .reply-box {
-      background: #0d1320; border: 1px solid #1d4ed8; border-radius: 12px;
-      padding: 14px; margin-top: 12px; white-space: pre-wrap; font-size: 15px;
-    }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    /* CHAT WINDOW STYLES */
+    .chat-box {
+      background: #0b101b; border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; height: 340px; overflow-y: auto; display: flex;
+      flex-direction: column; gap: 10px; margin-top: 10px;
+    }
+    .msg {
+      max-width: 84%; padding: 10px 13px; border-radius: 14px;
+      font-size: 14.5px; white-space: pre-wrap; word-break: break-word;
+    }
+    .msg-user {
+      align-self: flex-end; background: var(--blue); color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg-ai {
+      align-self: flex-start; background: #1a2333; color: var(--text);
+      border: 1px solid var(--border); border-bottom-left-radius: 4px;
+    }
+    .msg-meta { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .chat-img-thumb { max-width: 140px; border-radius: 8px; display: block; margin-bottom: 6px; }
   </style>
 </head>
 <body>
@@ -161,23 +177,26 @@
       <p id="settingsMsg" style="color:#4ade80; font-size:13px; margin:6px 0 0;"></p>
     </div>
 
-    <!-- 3. LIVE TEST CHAT -->
+    <!-- 3. LIVE INTERACTIVE CHAT TESTER -->
     <div class="card">
-      <h3>၃။ AI အဖြေ စမ်းသပ်ရန် (Live Test)</h3>
-      <p style="font-size:13px; color:var(--muted); margin-top:0;">
-        Customer ပုံပို့ပြီး မေးသလို စမ်းကြည့်ပါ။ (အမည်၊ ဖုန်း၊ လိပ်စာ ပေးပြီး မှာကြည့်ပါက Stock အလိုအလျောက် လျော့သွားပါမည်)
+      <div class="between" style="align-items:center;">
+        <h3 style="margin:0;">၃။ AI နှင့် တိုက်ရိုက်စကားပြော စမ်းသပ်ရန်</h3>
+        <button class="btn-secondary btn-sm" onclick="resetChat()">New Chat</button>
+      </div>
+      <p style="font-size:12.5px; color:var(--muted); margin:6px 0 0;">
+        Customer လို အပြန်အလှန် စကားပြောပြီး စမ်းကြည့်ပါ။ AI က အရှေ့ကပြောထားတာတွေကို မှတ်မိပါတယ်။
       </p>
-      <label>Customer ပို့သော ပုံ (Optional)</label>
-      <input type="file" id="testImgInput" accept="image/*" style="padding:7px; font-size:13px;" />
 
-      <label>Customer စာသား</label>
-      <input id="testMsgInput" placeholder="ဥပမာ - ဒါလေး ဘယ်လောက်လဲ ရှိသေးလား?" />
+      <div id="chatBox" class="chat-box">
+        <div class="msg msg-ai">မင်္ဂလာပါရှင့် 👋 ဘာများ သိချင်ပါသလဲရှင့်? (စမ်းသပ်ရန် အောက်မှာ စာရိုက်ပို့ပါ)</div>
+      </div>
 
-      <button class="btn-primary" style="margin-top:10px;" id="testSendBtn" onclick="testReply()">AI အဖြေထုတ်မည်</button>
-
-      <div id="replyResultBox" class="hidden">
-        <div class="reply-box" id="replyText"></div>
-        <button class="btn-secondary btn-sm" style="margin-top:8px;" onclick="copyReply()">စာသား Copy ကူးမည်</button>
+      <div style="margin-top:10px;">
+        <input type="file" id="testImgInput" accept="image/*" style="padding:7px; font-size:12px; margin-bottom:8px;" />
+        <div class="row">
+          <input id="testMsgInput" placeholder="စာရိုက်ပါ... (ဥပမာ - boxy tee ရှိလား)" onkeydown="if(event.key==='Enter') sendChatMessage()" />
+          <button class="btn-primary" style="width:auto; padding:11px 18px;" id="testSendBtn" onclick="sendChatMessage()">ပို့မည်</button>
+        </div>
       </div>
     </div>
   </div>
@@ -185,6 +204,7 @@
   <script>
     let currentShop = null;
     let currentProducts = [];
+    let chatHistory = []; // Stores { role: 'user' | 'model', text: '...' }
 
     window.addEventListener('DOMContentLoaded', () => {
       const savedCode = localStorage.getItem('replymm_code');
@@ -243,6 +263,7 @@
       localStorage.removeItem('replymm_code');
       currentShop = null;
       currentProducts = [];
+      chatHistory = [];
       document.getElementById('dashSection').classList.add('hidden');
       document.getElementById('authSection').classList.remove('hidden');
     }
@@ -451,26 +472,64 @@
       }
     }
 
-    async function testReply() {
-      const customer_message = document.getElementById('testMsgInput').value.trim();
-      const imgFile = document.getElementById('testImgInput').files[0];
+    function resetChat() {
+      chatHistory = [];
+      const box = document.getElementById('chatBox');
+      box.innerHTML = `<div class="msg msg-ai">မင်္ဂလာပါရှင့် 👋 စကားဝိုင်းအသစ် စပါပြီ။ ဘာများ သိချင်ပါသလဲရှင့်?</div>`;
+    }
 
-      if (!customer_message && !imgFile) {
-        return alert('စာသား (သို့) ပုံ တစ်ခုခု ထည့်ပါ။');
+    function appendChatBubble(role, text, imgPreviewUrl) {
+      const box = document.getElementById('chatBox');
+      const div = document.createElement('div');
+      div.className = role === 'user' ? 'msg msg-user' : 'msg msg-ai';
+
+      if (imgPreviewUrl) {
+        const img = document.createElement('img');
+        img.src = imgPreviewUrl;
+        img.className = 'chat-img-thumb';
+        div.appendChild(img);
       }
+
+      const span = document.createElement('div');
+      span.textContent = text;
+      div.appendChild(span);
+
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    async function sendChatMessage() {
+      const inputEl = document.getElementById('testMsgInput');
+      const fileEl = document.getElementById('testImgInput');
+      const customer_message = inputEl.value.trim();
+      const imgFile = fileEl.files[0];
+
+      if (!customer_message && !imgFile) return;
 
       const btn = document.getElementById('testSendBtn');
       btn.disabled = true;
-      btn.textContent = 'AI စဉ်းစားနေသည်...';
+      btn.textContent = '...';
 
       try {
         let image_base64 = null;
         let mime_type = null;
+        let previewUrl = null;
+
         if (imgFile) {
           const compressed = await compressImage(imgFile);
           image_base64 = compressed.base64;
           mime_type = compressed.mimeType;
+          previewUrl = `data:${mime_type};base64,${image_base64}`;
         }
+
+        const displayMsg = customer_message || '(ပုံပို့လိုက်သည်)';
+        appendChatBubble('user', displayMsg, previewUrl);
+
+        inputEl.value = '';
+        fileEl.value = '';
+
+        const typingBubble = appendChatBubble('model', 'စာရိုက်နေသည်...');
 
         const res = await fetch('/api/reply', {
           method: 'POST',
@@ -479,14 +538,20 @@
             shop_id: currentShop.id,
             customer_message,
             image_base64,
-            mime_type
+            mime_type,
+            history: chatHistory
           })
         });
         const data = await res.json();
+        typingBubble.remove();
+
         if (!res.ok) throw new Error(data.error || 'Error');
 
-        document.getElementById('replyText').textContent = data.reply;
-        document.getElementById('replyResultBox').classList.remove('hidden');
+        appendChatBubble('model', data.reply);
+
+        // Save both turns into memory for the next message
+        chatHistory.push({ role: 'user', text: displayMsg });
+        chatHistory.push({ role: 'model', text: data.reply });
 
         // Refresh product quantities if an order reduced stock
         if (data.stockUpdated) {
@@ -501,14 +566,8 @@
         alert(e.message);
       } finally {
         btn.disabled = false;
-        btn.textContent = 'AI အဖြေထုတ်မည်';
+        btn.textContent = 'ပို့မည်';
       }
-    }
-
-    function copyReply() {
-      const text = document.getElementById('replyText').textContent;
-      navigator.clipboard.writeText(text);
-      alert('Copy ကူးပြီးပါပြီ!');
     }
 
     function compressImage(file) {
