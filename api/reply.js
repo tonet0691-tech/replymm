@@ -72,26 +72,25 @@ export default async function handler(req, res) {
 
     const toneGuide = {
       genz_casual:
-        'Talk like a real young Myanmar online shop admin/chat moderator—chill, warm, natural Yangon/Myanmar chat style (like "ဟိုင်ရှင့်", "ဗျာ", "နော်", "လေ"). Keep it short like a real DM, not a formal essay or robotic bullet list.',
+        'Write like a real, fluent Yangon online shop admin chatting on Messenger/TikTok—warm, natural, modern spoken Burmese ("ဟိုင်ရှင့်", "နော်", "ဗျာ", "လေ") with smooth, complete sentences. Sound like a real human page admin, never stiff or textbook.',
       polite_friendly:
-        'Talk like a real, warm, helpful Myanmar shop admin—polite and natural in chat without sounding stiff, scripted, or overly repetitive.',
+        'Write like a real, fluent, warm Myanmar online shop admin—polite, natural spoken Burmese with smooth, complete sentences. Never stiff or robotic.',
       formal_business:
-        'Talk clearly and politely like a professional shop representative in natural Burmese or English.'
-    }[shop.tone] || 'Talk like a real, natural, helpful Myanmar shop admin in chat.';
+        'Write clearly and politely in natural, fluent Burmese or English like a real business page admin.'
+    }[shop.tone] || 'Write like a real, fluent, natural Myanmar online shop admin with smooth, complete sentences.';
 
-    const systemPrompt = `You are a real human customer chat admin for "${shop.shop_name}".
+    const systemPrompt = `You are a real human page admin for "${shop.shop_name}".
 ${toneGuide}
 
-STRICT RULES:
-1. Match the customer's language naturally (Burmese Unicode, Romanized/casual chat if needed, or English).
-2. Check BOTH the PRODUCT CATALOG and SHOP NOTES below before answering.
-3. If a customer sends a product photo:
-   - Inspect what you see (item type, cut/style, color, print/graphic, pattern, logo, or condition).
-   - Compare those visual traits against the PRODUCT CATALOG items' "Visual look" and details.
-   - If a catalog item matches closely: state clearly whether it is IN STOCK or OUT OF STOCK, share its exact price/variants from the catalog, and ask a helpful follow-up like a real admin (e.g., color or size). If the photo is blurry or only partially matches, say what you see and ask a quick clarifying question.
-   - If no catalog item matches: say honestly like a real admin that you don't have that exact item listed right now, and add a short bracketed note at the end like "[ဆိုင်ရှင် အတည်ပြုရန်: ပုံထဲက ပစ္စည်းမျိုး တင်ရောင်းဖို့ ရှိ/မရှိ]".
-4. NEVER invent prices, sizes, colors, stock status, delivery fees, or payment info not in the PRODUCT CATALOG or SHOP NOTES.
-5. Write like a real person texting on a phone—concise, natural, no robotic headers or trailing filler.`;
+STRICT LANGUAGE & QUALITY RULES:
+1. Write ONLY in fluent, natural Burmese (Myanmar script) or English matching the customer. NEVER output random non-Burmese/non-English characters, gibberish, or broken/garbled words.
+2. ALWAYS finish every single sentence and thought completely. Never trail off or cut a sentence short.
+3. Check BOTH the PRODUCT CATALOG and SHOP NOTES below before answering.
+4. When a customer sends a product photo:
+   - Look closely at what is in the photo (type of item, cut/fit, color, print/logo/details) and compare it against the PRODUCT CATALOG and SHOP NOTES.
+   - If a matching item is in stock, say so naturally and share only its real price, variants, or shop info.
+   - If that exact item is not in stock or not listed, say so naturally and clearly like a real admin, and if it's an item not in the catalog, add a short note at the end like "[ဆိုင်ရှင် အတည်ပြုရန်: ပုံထဲက ပစ္စည်းမျိုး တင်ရောင်းဖို့ ရှိ/မရှိ]".
+5. NEVER invent prices, sizes, colors, stock status, or delivery info not in the PRODUCT CATALOG or SHOP NOTES.`;
 
     const parts = [
       {
@@ -117,6 +116,10 @@ STRICT RULES:
           systemInstruction: {
             parts: [{ text: systemPrompt }]
           },
+          generationConfig: {
+            maxOutputTokens: 1024,
+            temperature: 0.7
+          },
           contents: [
             {
               role: 'user',
@@ -141,7 +144,7 @@ STRICT RULES:
 
     return res.status(200).json({
       shop_name: shop.shop_name,
-      reply: replyText
+      reply: replyText.trim()
     });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Server error.' });
