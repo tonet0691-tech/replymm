@@ -120,6 +120,25 @@
       display: grid;
       gap: 8px;
     }
+    .onboard-box {
+      background: #0f172a;
+      border: 1px solid #3b82f655;
+      border-radius: 10px;
+      padding: 11px;
+      margin-top: 10px;
+      display: none;
+      gap: 8px;
+    }
+    .trial-pill {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 0.76rem;
+      color: #93c5fd;
+      background: #1e3a8a66;
+      border: 1px solid #3b82f655;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
     .prod-photo-row {
       display: flex;
       align-items: center;
@@ -204,16 +223,34 @@
       <span class="badge" id="shopTitleBadge">AI Shop Assistant</span>
     </header>
 
-    <!-- 1. Access Code -->
+    <!-- 1. Access Code & New Shop Onboarding -->
     <div class="card">
       <label for="accessCode">
         <span>၁။ Shop Access Code</span>
-        <span class="hint">Enter your code</span>
+        <button type="button" class="btn-ghost" id="toggleOnboardBtn">+ ဆိုင်အသစ်ဖွင့်မည်</button>
       </label>
       <div class="row">
         <input type="text" id="accessCode" placeholder="ဥပမာ - TEST123" autocomplete="off" />
         <button type="button" class="btn btn-sm" id="loadShopBtn">Load</button>
       </div>
+
+      <div class="onboard-box" id="onboardBox">
+        <div style="font-size:0.85rem;font-weight:700;color:#93c5fd;">
+          🚀 ဆိုင်အသစ် ဖွင့်လှစ်ရန် (7-Day Free Trial)
+        </div>
+        <input type="text" id="newShopName" placeholder="ဆိုင်အမည် (ဥပမာ - GOTCHA Streetwear)" />
+        <input type="text" id="newCustomCode" placeholder="Access Code စိတ်ကြိုက်ပေးရန် (မထည့်လည်း အလိုလိုထုတ်ပေးပါမည်)" />
+        <select id="newShopTone">
+          <option value="polite_friendly">ယဉ်ကျေးဖော်ရွေသော ပုံစံ (Polite & Friendly)</option>
+          <option value="genz_casual">Gen-Z / လူငယ်ဆန်ဆန် ပေါ့ပေါ့ပါးပါး (Casual)</option>
+          <option value="formal_business">လုပ်ငန်းသုံး တည်ငြိမ်သော ပုံစံ (Formal)</option>
+        </select>
+        <button type="button" class="btn btn-sm" id="createShopBtn" style="width:100%;background:#16a34a;">
+          ✨ ဆိုင်အသစ် ဖန်တီးမည် (Start Free Trial)
+        </button>
+      </div>
+
+      <div id="trialInfoBadge"></div>
       <div class="status-msg" id="loadStatus"></div>
     </div>
 
@@ -308,6 +345,13 @@
     const accessCodeEl = document.getElementById('accessCode');
     const loadShopBtn = document.getElementById('loadShopBtn');
     const loadStatus = document.getElementById('loadStatus');
+    const toggleOnboardBtn = document.getElementById('toggleOnboardBtn');
+    const onboardBox = document.getElementById('onboardBox');
+    const newShopNameEl = document.getElementById('newShopName');
+    const newCustomCodeEl = document.getElementById('newCustomCode');
+    const newShopToneEl = document.getElementById('newShopTone');
+    const createShopBtn = document.getElementById('createShopBtn');
+    const trialInfoBadge = document.getElementById('trialInfoBadge');
     const shopTitleBadge = document.getElementById('shopTitleBadge');
     const catalogCard = document.getElementById('catalogCard');
     const prodCount = document.getElementById('prodCount');
@@ -344,6 +388,62 @@
     let prodImageBase64 = null;
     let prodImageMimeType = null;
     let currentProducts = [];
+
+    toggleOnboardBtn.addEventListener('click', () => {
+      const isHidden = onboardBox.style.display === 'none' || !onboardBox.style.display;
+      onboardBox.style.display = isHidden ? 'grid' : 'none';
+      toggleOnboardBtn.textContent = isHidden ? '✕ ပိတ်မည်' : '+ ဆိုင်အသစ်ဖွင့်မည်';
+      loadStatus.style.display = 'none';
+    });
+
+    createShopBtn.addEventListener('click', async () => {
+      const shop_name = newShopNameEl.value.trim();
+      const custom_code = newCustomCodeEl.value.trim();
+      const tone = newShopToneEl.value;
+
+      loadStatus.style.display = 'none';
+      if (!shop_name) {
+        showStatus(loadStatus, 'ဆိုင်အမည် (Shop Name) အရင်ဖြည့်ပေးပါ။', false);
+        return;
+      }
+
+      createShopBtn.disabled = true;
+      createShopBtn.textContent = '⏳ ဆိုင်ဖွင့်နေပါသည်...';
+
+      try {
+        const res = await fetch('/api/shop', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create_shop',
+            shop_name,
+            custom_code,
+            tone
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to create shop');
+
+        accessCodeEl.value = data.access_code;
+        localStorage.setItem('replymm_access_code', data.access_code);
+        newShopNameEl.value = '';
+        newCustomCodeEl.value = '';
+        onboardBox.style.display = 'none';
+        toggleOnboardBtn.textContent = '+ ဆိုင်အသစ်ဖွင့်မည်';
+
+        await loadShopData();
+        showStatus(
+          loadStatus,
+          `🎉 "${data.shop_name}" ဆိုင်ဖွင့်ပြီးပါပြီ! သင့် Access Code မှာ [ ${data.access_code} ] ဖြစ်ပါသည် (သိမ်းထားပေးပါ)။`,
+          true
+        );
+      } catch (err) {
+        showStatus(loadStatus, 'Error: ' + err.message, false);
+      } finally {
+        createShopBtn.disabled = false;
+        createShopBtn.textContent = '✨ ဆိုင်အသစ် ဖန်တီးမည် (Start Free Trial)';
+      }
+    });
 
     function resizeFileToJpeg(file, maxDim, quality, callback) {
       const reader = new FileReader();
@@ -601,6 +701,7 @@
       loadShopBtn.disabled = true;
       loadShopBtn.textContent = '...';
       loadStatus.style.display = 'none';
+      trialInfoBadge.innerHTML = '';
 
       try {
         const res = await fetch(`/api/shop?access_code=${encodeURIComponent(code)}`);
@@ -620,6 +721,16 @@
         catalogCard.style.display = 'block';
         shopSettingsCard.style.display = 'block';
         saveStatus.style.display = 'none';
+
+        if (data.expires_at) {
+          const expDate = new Date(data.expires_at).toLocaleDateString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric'
+          });
+          trialInfoBadge.innerHTML = `<span class="trial-pill">⏳ Active Plan Valid Until: ${escapeHtml(expDate)}</span>`;
+        }
+
         showStatus(loadStatus, `✅ ${data.shop_name} အချက်အလက်များ ဖွင့်ပြီးပါပြီ။`, true);
       } catch (err) {
         showStatus(loadStatus, 'Error: ' + err.message, false);
