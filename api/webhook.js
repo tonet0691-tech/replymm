@@ -19,6 +19,25 @@ function markSeen(mid) {
   return false;
 }
 
+async function sendSenderAction(recipientId, senderAction) {
+  if (!process.env.FB_PAGE_ACCESS_TOKEN || !recipientId) return;
+  try {
+    await fetch(
+      `https://graph.facebook.com/v21.0/me/messages?access_token=${process.env.FB_PAGE_ACCESS_TOKEN}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          recipient: { id: recipientId },
+          sender_action: senderAction
+        })
+      }
+    );
+  } catch (e) {
+    console.error('Sender action error:', e);
+  }
+}
+
 async function urlToBase64(url) {
   const res = await fetch(url);
   if (!res.ok) return null;
@@ -35,7 +54,7 @@ async function getRecentHistory(shopId, senderId) {
     .eq('shop_id', String(shopId))
     .eq('sender_id', String(senderId))
     .order('id', { ascending: false })
-    .limit(12);
+    .limit(10);
 
   if (error) {
     console.error('getRecentHistory error:', error.message);
@@ -119,18 +138,15 @@ export default async function handler(req, res) {
         if (!shop?.id) continue;
 
         try {
-          let image_base64 = null;
-          let mime_type = null;
+          await sendSenderAction(senderId, 'typing_on');
 
-          if (imageUrl) {
-            const img = await urlToBase64(imageUrl);
-            if (img) {
-              image_base64 = img.base64;
-              mime_type = img.mimeType;
-            }
-          }
+          const [history, img] = await Promise.all([
+            getRecentHistory(shop.id, senderId),
+            imageUrl ? urlToBase64(imageUrl) : Promise.resolve(null)
+          ]);
 
-          const history = await getRecentHistory(shop.id, senderId);
+          const image_base64 = img?.base64 || null;
+          const mime_type = img?.mimeType || null;
           const userLogText = text || '[Customer sent an image]';
 
           const replyResult = await generateShopReply({
@@ -142,6 +158,8 @@ export default async function handler(req, res) {
           });
 
           const replyText = (replyResult?.reply || '').trim();
+
+          await sendSenderAction(senderId, 'typing_off');
 
           await saveChatTurn(shop.id, senderId, 'user', userLogText);
           if (replyText) {
@@ -162,6 +180,7 @@ export default async function handler(req, res) {
             );
           }
         } catch (err) {
+          await sendSenderAction(senderId, 'typing_off');
           console.error('Webhook error:', err);
         }
       }
