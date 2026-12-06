@@ -6,6 +6,19 @@ const supabase = createClient(
   process.env.SUPABASE_SECRET_KEY
 );
 
+const seenMessageIds = new Set();
+
+function markSeen(mid) {
+  if (!mid) return false;
+  if (seenMessageIds.has(mid)) return true;
+  seenMessageIds.add(mid);
+  if (seenMessageIds.size > 500) {
+    const first = seenMessageIds.values().next().value;
+    seenMessageIds.delete(first);
+  }
+  return false;
+}
+
 async function urlToBase64(url) {
   const res = await fetch(url);
   if (!res.ok) return null;
@@ -57,12 +70,14 @@ export default async function handler(req, res) {
 
       for (const event of entry.messaging || []) {
         const senderId = event.sender?.id;
+        const mid = event.message?.mid;
         const text = event.message?.text || '';
         const imageUrl =
           event.message?.attachments?.[0]?.payload?.url || null;
 
         if (!senderId || (!text && !imageUrl)) continue;
         if (event.message?.is_echo) continue;
+        if (markSeen(mid)) continue;
         if (!shop?.id) continue;
 
         try {
@@ -84,7 +99,7 @@ export default async function handler(req, res) {
             mime_type
           });
 
-          const replyText = replyResult?.reply || '';
+          const replyText = (replyResult?.reply || '').trim();
 
           if (replyText && process.env.FB_PAGE_ACCESS_TOKEN) {
             await fetch(
