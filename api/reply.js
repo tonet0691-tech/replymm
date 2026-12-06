@@ -5,59 +5,72 @@ const supabase = createClient(
   process.env.SUPABASE_SECRET_KEY
 );
 
-export default async function handler(req, res) {
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
+export async function generateShopReply({
+  shop_id,
+  customer_message,
+  image_base64,
+  mime_type,
+  history
+}) {
+  if (!shop_id) {
+    const err = new Error('shop_id is required');
+    err.statusCode = 400;
+    throw err;
   }
 
-  try {
-    const { shop_id, customer_message, image_base64, mime_type, history } = req.body || {};
+  const { data: shop, error: shopErr } = await supabase
+    .from('shops')
+    .select('*')
+    .eq('id', shop_id)
+    .single();
 
-    if (!shop_id) {
-      return res.status(400).json({ error: 'shop_id is required' });
-    }
+  if (shopErr || !shop) {
+    const err = new Error('Shop not found');
+    err.statusCode = 404;
+    throw err;
+  }
 
-    const { data: shop, error: shopErr } = await supabase
-      .from('shops')
-      .select('*')
-      .eq('id', shop_id)
-      .single();
+  if (shop.expires_at && new Date(shop.expires_at) < new Date()) {
+    return {
+      statusCode: 403,
+      reply:
+        'လူကြီးမင်း၏ ၇ ရက် အခမဲ့အသုံးပြုခွင့် သက်တမ်းကုန်ဆုံးသွားပါပြီ။ ဆက်လက်အသုံးပြုရန် Admin ထံ ဆက်သွယ်ပေးပါရှင့်။',
+      stockUpdated: false
+    };
+  }
 
-    if (shopErr || !shop) {
-      return res.status(404).json({ error: 'Shop not found' });
-    }
+  const { data: products } = await supabase
+    .from('products')
+    .select('*')
+    .eq('shop_id', shop_id);
 
-    if (shop.expires_at && new Date(shop.expires_at) < new Date()) {
-      return res.status(403).json({
-        reply: 'လူကြီးမင်း၏ ၇ ရက် အခမဲ့အသုံးပြုခွင့် သက်တမ်းကုန်ဆုံးသွားပါပြီ။ ဆက်လက်အသုံးပြုရန် Admin ထံ ဆက်သွယ်ပေးပါရှင့်။'
-      });
-    }
-
-    const { data: products } = await supabase
-      .from('products')
-      .select('*')
-      .eq('shop_id', shop_id);
-
-    const catalogText = (products && products.length > 0)
-      ? products.map((p) => {
-          const qty = typeof p.stock_qty === 'number' ? p.stock_qty : (p.in_stock ? 10 : 0);
-          const status = (p.in_stock && qty > 0)
-            ? `IN STOCK (${qty} pcs left)`
-            : 'SOLD OUT (0 left - DO NOT ACCEPT ORDERS)';
-          return `- ID: ${p.id} | Name: ${p.name} | Price: ${p.price} | Variants: ${p.variants || 'Standard'} | Visual: ${p.visual_details || 'N/A'} | Status: ${status}`;
-        }).join('\n')
+  const catalogText =
+    products && products.length > 0
+      ? products
+          .map((p) => {
+            const qty =
+              typeof p.stock_qty === 'number'
+                ? p.stock_qty
+                : p.in_stock
+                  ? 10
+                  : 0;
+            const status =
+              p.in_stock && qty > 0
+                ? `IN STOCK (${qty} pcs left)`
+                : 'SOLD OUT (0 left - DO NOT ACCEPT ORDERS)';
+            return `- ID: ${p.id} | Name: ${p.name} | Price: ${p.price} | Variants: ${p.variants || 'Standard'} | Visual: ${p.visual_details || 'N/A'} | Status: ${status}`;
+          })
+          .join('\n')
       : 'No products added yet.';
 
-    const toneInstruction =
-      shop.tone === 'polite'
-        ? 'Speak respectfully and warmly like a helpful Myanmar shop admin using မင်္ဂလာပါ, ရှင့်/ခင်ဗျာ.'
-        : shop.tone === 'short'
+  const toneInstruction =
+    shop.tone === 'polite'
+      ? 'Speak respectfully and warmly like a helpful Myanmar shop admin using မင်္ဂလာပါ, ရှင့်/ခင်ဗျာ.'
+      : shop.tone === 'short'
         ? 'Keep replies very short, direct, and fast like a busy online shop admin.'
         : 'Speak naturally, warmly, and casually like a friendly Myanmar online shop page admin.';
 
-    const systemPrompt = `You are the human page admin for "${shop.shop_name}", an online shop in Myanmar.
+  const systemPrompt = `You are the human page admin for "${shop.shop_name}", an online shop in Myanmar.
 ${toneInstruction}
 
 SHOP DELIVERY & PAYMENT RULES:
@@ -77,81 +90,102 @@ STRICT INVENTORY, MEMORY & FORMATTING RULES:
 [ORDER_CONFIRMED:{"product_id":"EXACT_ID_FROM_CATALOG","qty":1}]
 (Replace EXACT_ID_FROM_CATALOG with the product's UUID and qty with the integer quantity ordered. Only output this tag once when the customer actually provides their name/phone/address to finalize the order.)`;
 
-    // Build multi-turn contents array from recent chat history (last 12 messages)
-    const contents = [];
-    if (Array.isArray(history)) {
-      const recent = history.slice(-12);
-      for (const turn of recent) {
-        if (turn && (turn.role === 'user' || turn.role === 'model') && turn.text) {
-          contents.push({
-            role: turn.role,
-            parts: [{ text: String(turn.text) }]
-          });
-        }
+  const contents = [];
+  if (Array.isArray(history)) {
+    const recent = history.slice(-12);
+    for (const turn of recent) {
+      if (turn && (turn.role === 'user' || turn.role === 'model') && turn.text) {
+        contents.push({
+          role: turn.role,
+          parts: [{ text: String(turn.text) }]
+        });
       }
     }
+  }
 
-    const userParts = [];
-    if (customer_message && customer_message.trim()) {
-      userParts.push({ text: customer_message.trim() });
-    } else {
-      userParts.push({ text: 'Customer sent this photo. Identify the product and reply with price and stock.' });
-    }
+  const userParts = [];
+  if (customer_message && customer_message.trim()) {
+    userParts.push({ text: customer_message.trim() });
+  } else {
+    userParts.push({
+      text: 'Customer sent this photo. Identify the product and reply with price and stock.'
+    });
+  }
 
-    if (image_base64) {
-      userParts.push({
-        inline_data: {
-          mime_type: mime_type || 'image/jpeg',
-          data: image_base64
-        }
-      });
-    }
-
-    contents.push({ role: 'user', parts: userParts });
-
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${process.env.GEMINI_API_KEY}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents,
-          generationConfig: {
-            maxOutputTokens: 1024,
-            temperature: 0.4
-          }
-        })
+  if (image_base64) {
+    userParts.push({
+      inline_data: {
+        mime_type: mime_type || 'image/jpeg',
+        data: image_base64
       }
-    );
+    });
+  }
 
-    const geminiData = await geminiRes.json();
-    let rawReply =
-      geminiData?.candidates?.[0]?.content?.parts?.[0]?.text ||
-      'တောင်းပန်ပါတယ်ရှင့်၊ ခဏနေမှ ထပ်မံမေးမြန်းပေးပါနော်။';
+  contents.push({ role: 'user', parts: userParts });
 
-    let stockUpdated = false;
-
-    const orderMatch = rawReply.match(/\[ORDER_CONFIRMED:(\{.*?\})\]/);
-    if (orderMatch) {
-      try {
-        const orderInfo = JSON.parse(orderMatch[1]);
-        if (orderInfo.product_id && orderInfo.qty > 0) {
-          await supabase.rpc('deduct_product_stock', {
-            p_id: orderInfo.product_id,
-            qty: parseInt(orderInfo.qty, 10) || 1
-          });
-          stockUpdated = true;
+  const geminiRes = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents,
+        generationConfig: {
+          maxOutputTokens: 1024,
+          temperature: 0.4
         }
-      } catch (e) {
-        console.error('Order tag parse error:', e);
-      }
-      rawReply = rawReply.replace(/\[ORDER_CONFIRMED:\{.*?\}\]/g, '').trim();
+      })
     }
+  );
 
-    return res.status(200).json({ reply: rawReply, stockUpdated });
+  const geminiData = await geminiRes.json();
+  let rawReply =
+    geminiData?.candidates?.[0]?.content?.parts?.[0]?.text ||
+    'တောင်းပန်ပါတယ်ရှင့်၊ ခဏနေမှ ထပ်မံမေးမြန်းပေးပါနော်။';
+
+  let stockUpdated = false;
+
+  const orderMatch = rawReply.match(/\[ORDER_CONFIRMED:(\{.*?\})\]/);
+  if (orderMatch) {
+    try {
+      const orderInfo = JSON.parse(orderMatch[1]);
+      if (orderInfo.product_id && orderInfo.qty > 0) {
+        await supabase.rpc('deduct_product_stock', {
+          p_id: orderInfo.product_id,
+          qty: parseInt(orderInfo.qty, 10) || 1
+        });
+        stockUpdated = true;
+      }
+    } catch (e) {
+      console.error('Order tag parse error:', e);
+    }
+    rawReply = rawReply.replace(/\[ORDER_CONFIRMED:\{.*?\}\]/g, '').trim();
+  }
+
+  return { statusCode: 200, reply: rawReply, stockUpdated };
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  try {
+    const result = await generateShopReply(req.body || {});
+    if (result.statusCode && result.statusCode !== 200) {
+      return res.status(result.statusCode).json({ reply: result.reply });
+    }
+    return res.status(200).json({
+      reply: result.reply,
+      stockUpdated: result.stockUpdated
+    });
   } catch (err) {
     console.error('reply.js error:', err);
-    return res.status(500).json({ error: err.message || 'Server error' });
+    return res
+      .status(err.statusCode || 500)
+      .json({ error: err.message || 'Server error' });
   }
 }
