@@ -1,52 +1,97 @@
-export default async function handler(req, res) {
-  if (req.method === "GET") {
-    const mode = req.query["hub.mode"];
-    const token = req.query["hub.verify_token"];
-    const challenge = req.query["hub.challenge"];
+import { createClient } from '@supabase/supabase-js';
+import { generateShopReply } from './reply.js';
 
-    if (mode === "subscribe" && token === process.env.META_VERIFY_TOKEN) {
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SECRET_KEY
+);
+
+async function urlToBase64(url) {
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const contentType = res.headers.get('content-type') || 'image/jpeg';
+  const arrayBuf = await res.arrayBuffer();
+  const base64 = Buffer.from(arrayBuf).toString('base64');
+  return { base64, mimeType: contentType.split(';')[0] };
+}
+
+export default async function handler(req, res) {
+  if (req.method === 'GET') {
+    const mode = req.query['hub.mode'];
+    const token = req.query['hub.verify_token'];
+    const challenge = req.query['hub.challenge'];
+
+    if (mode === 'subscribe' && token === process.env.META_VERIFY_TOKEN) {
       return res.status(200).send(challenge);
     }
-    return res.status(403).send("Forbidden");
+    return res.status(403).send('Forbidden');
   }
 
-  if (req.method === "POST") {
+  if (req.method === 'POST') {
     const body = req.body;
-    if (body?.object !== "page") {
-      return res.status(404).send("Not found");
+    if (body?.object !== 'page') {
+      return res.status(404).send('Not found');
     }
 
-    const baseUrl = `https://${req.headers.host}`;
-
     for (const entry of body.entry || []) {
+      const pageId = String(entry.id || '');
+
+      let shop = null;
+      if (pageId) {
+        const { data } = await supabase
+          .from('shops')
+          .select('id')
+          .eq('fb_page_id', pageId)
+          .maybeSingle();
+        shop = data;
+      }
+
+      if (!shop) {
+        const { data: fallbackShop } = await supabase
+          .from('shops')
+          .select('id')
+          .limit(1)
+          .maybeSingle();
+        shop = fallbackShop;
+      }
+
       for (const event of entry.messaging || []) {
         const senderId = event.sender?.id;
-        const text = event.message?.text || "";
-        const imageUrl = event.message?.attachments?.[0]?.payload?.url || null;
+        const text = event.message?.text || '';
+        const imageUrl =
+          event.message?.attachments?.[0]?.payload?.url || null;
 
         if (!senderId || (!text && !imageUrl)) continue;
         if (event.message?.is_echo) continue;
+        if (!shop?.id) continue;
 
         try {
-          const replyRes = await fetch(`${baseUrl}/api/reply`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              senderId,
-              message: text,
-              imageUrl
-            })
+          let image_base64 = null;
+          let mime_type = null;
+
+          if (imageUrl) {
+            const img = await urlToBase64(imageUrl);
+            if (img) {
+              image_base64 = img.base64;
+              mime_type = img.mimeType;
+            }
+          }
+
+          const replyResult = await generateShopReply({
+            shop_id: shop.id,
+            customer_message: text,
+            image_base64,
+            mime_type
           });
 
-          const replyData = await replyRes.json();
-          const replyText = replyData.reply || replyData.message || "";
+          const replyText = replyResult?.reply || '';
 
           if (replyText && process.env.FB_PAGE_ACCESS_TOKEN) {
             await fetch(
               `https://graph.facebook.com/v21.0/me/messages?access_token=${process.env.FB_PAGE_ACCESS_TOKEN}`,
               {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   recipient: { id: senderId },
                   message: { text: replyText }
@@ -55,13 +100,13 @@ export default async function handler(req, res) {
             );
           }
         } catch (err) {
-          console.error("Webhook error:", err);
+          console.error('Webhook error:', err);
         }
       }
     }
 
-    return res.status(200).send("EVENT_RECEIVED");
+    return res.status(200).send('EVENT_RECEIVED');
   }
 
-  return res.status(405).send("Method not allowed");
+  return res.status(405).send('Method not allowed');
 }
