@@ -62,7 +62,7 @@ async function callOpenRouterFallback(systemPrompt, contents) {
         Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`
       },
       body: JSON.stringify({
-        model: 'google/gemini-2.5-flash-lite',
+        model: 'openrouter/free',
         messages,
         max_tokens: 1024,
         temperature: 0.35
