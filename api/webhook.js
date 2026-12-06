@@ -32,29 +32,35 @@ async function getRecentHistory(shopId, senderId) {
   const { data, error } = await supabase
     .from('chat_messages')
     .select('role, content')
-    .eq('shop_id', shopId)
+    .eq('shop_id', String(shopId))
     .eq('sender_id', String(senderId))
-    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .limit(12);
 
-  if (error || !Array.isArray(data)) return [];
+  if (error) {
+    console.error('History fetch error:', error);
+    return [];
+  }
 
-  return data
-    .reverse()
-    .map((row) => ({
-      role: row.role,
-      text: row.content
-    }));
+  if (!Array.isArray(data)) return [];
+
+  return data.reverse().map((row) => ({
+    role: row.role,
+    text: row.content
+  }));
 }
 
 async function saveChatTurn(shopId, senderId, role, content) {
   if (!content || !String(content).trim()) return;
-  await supabase.from('chat_messages').insert({
-    shop_id: shopId,
+  const { error } = await supabase.from('chat_messages').insert({
+    shop_id: String(shopId),
     sender_id: String(senderId),
     role,
     content: String(content).trim()
   });
+  if (error) {
+    console.error('History save error:', error);
+  }
 }
 
 export default async function handler(req, res) {
@@ -124,8 +130,6 @@ export default async function handler(req, res) {
           const history = await getRecentHistory(shop.id, senderId);
           const userLogText = text || '[Customer sent an image]';
 
-          await saveChatTurn(shop.id, senderId, 'user', userLogText);
-
           const replyResult = await generateShopReply({
             shop_id: shop.id,
             customer_message: text,
@@ -136,6 +140,7 @@ export default async function handler(req, res) {
 
           const replyText = (replyResult?.reply || '').trim();
 
+          await saveChatTurn(shop.id, senderId, 'user', userLogText);
           if (replyText) {
             await saveChatTurn(shop.id, senderId, 'model', replyText);
           }
