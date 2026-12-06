@@ -124,7 +124,7 @@ STRICT INVENTORY, MEMORY & FORMATTING RULES:
   contents.push({ role: 'user', parts: userParts });
 
   const geminiRes = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -140,9 +140,16 @@ STRICT INVENTORY, MEMORY & FORMATTING RULES:
   );
 
   const geminiData = await geminiRes.json();
-  let rawReply =
-    geminiData?.candidates?.[0]?.content?.parts?.[0]?.text ||
-    'တောင်းပန်ပါတယ်ရှင့်၊ ခဏနေမှ ထပ်မံမေးမြန်းပေးပါနော်။';
+  let rawReply = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+  if (!rawReply) {
+    const apiErrMsg = geminiData?.error?.message || 'Empty Gemini response';
+    return {
+      statusCode: 200,
+      reply: `တောင်းပန်ပါတယ်ရှင့်၊ ခဏနေမှ ထပ်မံမေးမြန်းပေးပါနော်။ (${apiErrMsg})`,
+      stockUpdated: false
+    };
+  }
 
   let stockUpdated = false;
 
