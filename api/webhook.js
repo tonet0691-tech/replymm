@@ -28,6 +28,35 @@ async function urlToBase64(url) {
   return { base64, mimeType: contentType.split(';')[0] };
 }
 
+async function getRecentHistory(shopId, senderId) {
+  const { data, error } = await supabase
+    .from('chat_messages')
+    .select('role, content')
+    .eq('shop_id', shopId)
+    .eq('sender_id', String(senderId))
+    .order('created_at', { ascending: false })
+    .limit(12);
+
+  if (error || !Array.isArray(data)) return [];
+
+  return data
+    .reverse()
+    .map((row) => ({
+      role: row.role,
+      text: row.content
+    }));
+}
+
+async function saveChatTurn(shopId, senderId, role, content) {
+  if (!content || !String(content).trim()) return;
+  await supabase.from('chat_messages').insert({
+    shop_id: shopId,
+    sender_id: String(senderId),
+    role,
+    content: String(content).trim()
+  });
+}
+
 export default async function handler(req, res) {
   if (req.method === 'GET') {
     const mode = req.query['hub.mode'];
@@ -92,14 +121,24 @@ export default async function handler(req, res) {
             }
           }
 
+          const history = await getRecentHistory(shop.id, senderId);
+          const userLogText = text || '[Customer sent an image]';
+
+          await saveChatTurn(shop.id, senderId, 'user', userLogText);
+
           const replyResult = await generateShopReply({
             shop_id: shop.id,
             customer_message: text,
             image_base64,
-            mime_type
+            mime_type,
+            history
           });
 
           const replyText = (replyResult?.reply || '').trim();
+
+          if (replyText) {
+            await saveChatTurn(shop.id, senderId, 'model', replyText);
+          }
 
           if (replyText && process.env.FB_PAGE_ACCESS_TOKEN) {
             await fetch(
