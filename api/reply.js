@@ -5,6 +5,52 @@ const supabase = createClient(
   process.env.SUPABASE_SECRET_KEY
 );
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function callGeminiWithRetry(models, payload) {
+  let lastData = null;
+
+  for (const model of models) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }
+      );
+
+      const data = await res.json();
+      lastData = data;
+
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (text) {
+        return { text, data };
+      }
+
+      const errMsg = String(data?.error?.message || '').toLowerCase();
+      const isTemporary =
+        res.status === 429 ||
+        res.status === 503 ||
+        errMsg.includes('high demand') ||
+        errMsg.includes('overloaded') ||
+        errMsg.includes('quota') ||
+        errMsg.includes('rate');
+
+      if (!isTemporary) {
+        break;
+      }
+
+      if (attempt < 3) {
+        await sleep(700 * attempt);
+      }
+    }
+  }
+
+  return { text: null, data: lastData };
+}
+
 export async function generateShopReply({
   shop_id,
   customer_message,
@@ -123,24 +169,19 @@ STRICT INVENTORY, MEMORY & FORMATTING RULES:
 
   contents.push({ role: 'user', parts: userParts });
 
-  const geminiRes = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
+  const { text: rawText, data: geminiData } = await callGeminiWithRetry(
+    ['gemini-3.8-flash', 'gemini-3.5-flash-lite'],
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: {
-          maxOutputTokens: 1024,
-          temperature: 0.4
-        }
-      })
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents,
+      generationConfig: {
+        maxOutputTokens: 1024,
+        temperature: 0.4
+      }
     }
   );
 
-  const geminiData = await geminiRes.json();
-  let rawReply = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text;
+  let rawReply = rawText;
 
   if (!rawReply) {
     const apiErrMsg = geminiData?.error?.message || 'Empty Gemini response';
