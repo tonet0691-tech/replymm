@@ -7,48 +7,102 @@ const supabase = createClient(
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function callGeminiWithRetry(models, payload) {
+async function callGeminiFast(models, payload) {
   let lastData = null;
 
   for (const model of models) {
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          }
+        );
+
+        const data = await res.json();
+        lastData = data;
+
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) {
+          return { text, data };
         }
-      );
 
-      const data = await res.json();
-      lastData = data;
+        const errMsg = String(data?.error?.message || '').toLowerCase();
+        const isTemporary =
+          res.status === 429 ||
+          res.status === 503 ||
+          res.status >= 500 ||
+          errMsg.includes('high demand') ||
+          errMsg.includes('overloaded') ||
+          errMsg.includes('unavailable') ||
+          errMsg.includes('quota') ||
+          errMsg.includes('rate');
 
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) {
-        return { text, data };
-      }
+        if (!isTemporary) {
+          break;
+        }
 
-      const errMsg = String(data?.error?.message || '').toLowerCase();
-      const isTemporary =
-        res.status === 429 ||
-        res.status === 503 ||
-        errMsg.includes('high demand') ||
-        errMsg.includes('overloaded') ||
-        errMsg.includes('quota') ||
-        errMsg.includes('rate');
-
-      if (!isTemporary) {
-        break;
-      }
-
-      if (attempt < 3) {
-        await sleep(700 * attempt);
+        if (attempt < 2) {
+          await sleep(400);
+        }
+      } catch (e) {
+        if (attempt < 2) {
+          await sleep(400);
+        }
       }
     }
   }
 
   return { text: null, data: lastData };
+}
+
+async function callOpenRouterFallback(systemPrompt, contents) {
+  if (!process.env.OPENROUTER_API_KEY) return null;
+
+  const messages = [{ role: 'system', content: systemPrompt }];
+
+  for (const turn of contents || []) {
+    const role = turn.role === 'model' ? 'assistant' : 'user';
+    const parts = [];
+    for (const part of turn.parts || []) {
+      if (part.text) {
+        parts.push({ type: 'text', text: part.text });
+      } else if (part.inline_data?.data) {
+        const mime = part.inline_data.mime_type || 'image/jpeg';
+        parts.push({
+          type: 'image_url',
+          image_url: { url: `data:${mime};base64,${part.inline_data.data}` }
+        });
+      }
+    }
+    if (parts.length > 0) {
+      messages.push({ role, content: parts });
+    }
+  }
+
+  try {
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`
+      },
+      body: JSON.stringify({
+        model: 'google/gemini-2.5-flash-lite',
+        messages,
+        max_tokens: 1024,
+        temperature: 0.4
+      })
+    });
+
+    const data = await res.json();
+    return data?.choices?.[0]?.message?.content || null;
+  } catch (e) {
+    return null;
+  }
 }
 
 export async function generateShopReply({
@@ -169,8 +223,8 @@ STRICT INVENTORY, MEMORY & FORMATTING RULES:
 
   contents.push({ role: 'user', parts: userParts });
 
-  const { text: rawText, data: geminiData } = await callGeminiWithRetry(
-    ['gemini-3.8-flash', 'gemini-3.5-flash-lite'],
+  const { text: rawText, data: geminiData } = await callGeminiFast(
+    ['gemini-3.5-flash-lite', 'gemini-3.8-flash'],
     {
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents,
@@ -181,10 +235,12 @@ STRICT INVENTORY, MEMORY & FORMATTING RULES:
     }
   );
 
-  let rawReply = rawText;
+  let rawReply = rawText || (await callOpenRouterFallback(systemPrompt, contents));
 
   if (!rawReply) {
-    const apiErrMsg = geminiData?.error?.message || 'Empty Gemini response';
+    const apiErrMsg =
+      geminiData?.error?.message ||
+      'Server is busy right now. Please try again in a moment.';
     return {
       statusCode: 200,
       reply: `တောင်းပန်ပါတယ်ရှင့်၊ ခဏနေမှ ထပ်မံမေးမြန်းပေးပါနော်။ (${apiErrMsg})`,
