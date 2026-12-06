@@ -38,28 +38,31 @@ async function getRecentHistory(shopId, senderId) {
     .limit(12);
 
   if (error) {
-    console.error('History fetch error:', error);
+    console.error('getRecentHistory error:', error.message);
     return [];
   }
 
   if (!Array.isArray(data)) return [];
 
   return data.reverse().map((row) => ({
-    role: row.role,
-    text: row.content
+    role: row.role === 'assistant' || row.role === 'model' ? 'model' : 'user',
+    text: String(row.content || '')
   }));
 }
 
 async function saveChatTurn(shopId, senderId, role, content) {
-  if (!content || !String(content).trim()) return;
+  const clean = String(content || '').trim();
+  if (!clean) return;
+
   const { error } = await supabase.from('chat_messages').insert({
     shop_id: String(shopId),
     sender_id: String(senderId),
-    role,
-    content: String(content).trim()
+    role: role === 'model' ? 'model' : 'user',
+    content: clean
   });
+
   if (error) {
-    console.error('History save error:', error);
+    console.error('saveChatTurn error:', error.message);
   }
 }
 
