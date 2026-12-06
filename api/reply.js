@@ -93,7 +93,7 @@ async function callOpenRouterFallback(systemPrompt, contents) {
       body: JSON.stringify({
         model: 'google/gemini-2.5-flash-lite',
         messages,
-        max_tokens: 1024,
+        max_tokens: 2048,
         temperature: 0.4
       })
     });
@@ -163,14 +163,16 @@ export async function generateShopReply({
           .join('\n')
       : 'No products added yet.';
 
+  const isOngoingChat = Array.isArray(history) && history.length > 0;
+
   const toneInstruction =
     shop.tone === 'polite'
-      ? 'Speak respectfully and warmly like a helpful Myanmar shop admin using မင်္ဂလာပါ, ရှင့်/ခင်ဗျာ.'
+      ? 'Speak politely and warmly like a real Myanmar shop admin using ရှင့်/ခင်ဗျာ.'
       : shop.tone === 'short'
-        ? 'Keep replies very short, direct, and fast like a busy online shop admin.'
-        : 'Speak naturally, warmly, and casually like a friendly Myanmar online shop page admin.';
+        ? 'Keep replies super short, direct, and natural like a busy online shop admin texting on a phone.'
+        : 'Speak naturally, warmly, and casually like a real human Myanmar online shop page admin texting on Messenger.';
 
-  const systemPrompt = `You are the human page admin for "${shop.shop_name}", an online shop in Myanmar.
+  const systemPrompt = `You are a real human page admin for "${shop.shop_name}", an online shop in Myanmar.
 ${toneInstruction}
 
 SHOP DELIVERY & PAYMENT RULES:
@@ -179,20 +181,20 @@ ${shop.delivery_rules || 'Standard delivery applies.'}
 PRODUCT CATALOG:
 ${catalogText}
 
-STRICT INVENTORY, MEMORY & FORMATTING RULES:
-1. Respond in natural, fluent Burmese (Unicode). Never cut off sentences.
-2. NEVER use markdown asterisks like **bold** or *italic*—write plain text with clean line breaks and emojis so it looks natural in Facebook Messenger.
-3. Use the conversation history to remember which product, size, or quantity the customer asked about earlier in the chat.
-4. If the customer sends a photo, match it carefully against the Visual descriptions in the PRODUCT CATALOG and reply with its exact name, price, variants, and remaining stock.
-5. If an item is SOLD OUT (0 left), politely apologize and tell the customer it is currently sold out—NEVER accept an order for a sold-out item.
-6. If the customer asks to buy more pieces than the remaining stock count, tell them only X pieces are left and ask if they want those.
-7. When a customer clearly confirms an order (has chosen an IN STOCK item and provided their Name, Phone number, and Delivery Address across the conversation), confirm their order warmly AND on the very last line of your response output this exact hidden tag:
-[ORDER_CONFIRMED:{"product_id":"EXACT_ID_FROM_CATALOG","qty":1}]
-(Replace EXACT_ID_FROM_CATALOG with the product's UUID and qty with the integer quantity ordered. Only output this tag once when the customer actually provides their name/phone/address to finalize the order.)`;
+HOW TO TALK LIKE A REAL HUMAN ADMIN:
+1. ${isOngoingChat ? 'THIS IS AN ONGOING CONVERSATION. NEVER say "မင်္ဂလာပါ" or "ကြိုဆိုပါတယ်" or introduce the shop name again! Reply directly to what the customer just said.' : 'Greet the customer briefly and naturally once, then answer directly.'}
+2. Keep every reply SHORT and natural (2 to 4 short lines max)—like a real person typing on their phone. Never write long essays or repeat information the customer already gave you.
+3. Read the entire conversation history carefully! Track what item, quantity, name, phone number, and address the customer has ALREADY provided in earlier messages.
+4. NEVER ask again for information the customer already gave in the chat history (for example, if they already sent their phone and address, DO NOT ask for phone and address again—only ask for whatever piece is still missing, like their name or which item they want).
+5. Respond in natural, fluent Burmese (Unicode) with NO markdown asterisks (** or *). Complete every sentence cleanly.
+6. If the customer sends a photo, match it against Visual details in the PRODUCT CATALOG and reply with its name, price, variants, and remaining stock.
+7. If an item is SOLD OUT (0 left), politely tell them it's sold out—never take orders for sold-out items. If they ask for more than the remaining stock, tell them how many are left.
+8. Once you have the IN STOCK item + quantity + customer's Name + Phone + Address across the chat history, confirm the order briefly in 2-3 lines and put this exact hidden tag on the very last line:
+[ORDER_CONFIRMED:{"product_id":"EXACT_ID_FROM_CATALOG","qty":1}]`;
 
   const contents = [];
-  if (Array.isArray(history)) {
-    const recent = history.slice(-12);
+  if (isOngoingChat) {
+    const recent = history.slice(-16);
     for (const turn of recent) {
       if (turn && (turn.role === 'user' || turn.role === 'model') && turn.text) {
         contents.push({
@@ -229,8 +231,9 @@ STRICT INVENTORY, MEMORY & FORMATTING RULES:
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents,
       generationConfig: {
-        maxOutputTokens: 1024,
-        temperature: 0.4
+        maxOutputTokens: 4096,
+        temperature: 0.35,
+        thinkingConfig: { thinkingBudget: 0 }
       }
     }
   );
@@ -243,7 +246,7 @@ STRICT INVENTORY, MEMORY & FORMATTING RULES:
       'Server is busy right now. Please try again in a moment.';
     return {
       statusCode: 200,
-      reply: `တောင်းပန်ပါတယ်ရှင့်၊ ခဏနေမှ ထပ်မံမေးမြန်းပေးပါနော်။ (${apiErrMsg})`,
+      reply: `ခဏလေး စောင့်ပေးပါနော်၊ လိုင်းနည်းနည်းကျနေလို့ပါရှင့်။ (${apiErrMsg})`,
       stockUpdated: false
     };
   }
